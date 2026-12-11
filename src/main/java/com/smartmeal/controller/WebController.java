@@ -154,13 +154,14 @@ public class WebController {
     }
 
     @PostMapping("/admin/registrations/{id}/approve")
-    public String approveRegistration(@PathVariable Long id, HttpSession session,
-            RedirectAttributes flash) {
+    public String approveRegistration(@PathVariable Long id,
+            @RequestParam(required = false) java.math.BigDecimal amount,
+            HttpSession session, RedirectAttributes flash) {
         if (!SessionUser.isSuperAdmin(session)) {
             return "redirect:/dashboard";
         }
         try {
-            var manager = registrations.approve(id);
+            var manager = registrations.approve(id, amount);
             flash.addFlashAttribute("success", "Approved. " + manager.getFullName()
                     + " can now sign in as a meal manager with their own empty mess.");
         } catch (RuntimeException ex) {

@@ -73,7 +73,7 @@
             <td>
               <form method="post" th:action="@{/admin/managers/{id}/extend(id=${m.id})}" style="display:inline">
                 <input type="hidden" name="_csrf" th:value="${csrfToken}">
-                <input name="amount" type="number" min="0" step="0.01" placeholder="Tk (optional)"
+                <input name="amount" type="number" min="0" step="0.01" value="50" placeholder="Tk"
                        style="width:110px" title="Amount received for this renewal (optional)">
                 <button class="btn primary small" type="submit">Extend +1 month</button>
               </form>

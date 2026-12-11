@@ -8,4 +8,6 @@ import java.util.List;
 public interface SubscriptionPaymentRepository extends JpaRepository<SubscriptionPaymentEntity, Long> {
 
     List<SubscriptionPaymentEntity> findAllByOrderByRecordedAtDesc();
+
+    List<SubscriptionPaymentEntity> findByManagerIdOrderByRecordedAtAsc(Long managerId);
 }

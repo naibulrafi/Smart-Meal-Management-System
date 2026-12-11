@@ -1044,7 +1044,8 @@ class WebControllerTest {
         void paymentHistoryAndExpiringSoon() throws Exception {
                 Cookie[] admin = loginAs("admin", "admin123");
                 long requestId = registerApplicant(admin, "paymanager", "Pay Manager");
-                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin)
+                                .param("amount", "300"))
                                 .andExpect(flash().attributeExists("success"));
 
                 // approval records the first subscription
@@ -1054,6 +1055,8 @@ class WebControllerTest {
                                 .andReturn().getResponse().getContentAsString();
                 org.junit.jupiter.api.Assertions.assertTrue(history.contains("paymanager"));
                 org.junit.jupiter.api.Assertions.assertTrue(history.contains("First subscription"));
+                org.junit.jupiter.api.Assertions.assertTrue(history.contains("300.00"),
+                        "first subscription amount recorded at approval");
 
                 // extend with an amount records a renewal payment
                 String page = mvc.perform(get("/admin/managers").param("q", "paymanager").cookie(admin))

@@ -47,6 +47,8 @@
               <form method="post" th:action="@{/admin/registrations/{id}/approve(id=${req.id})}"
                     style="display:inline">
                 <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <input name="amount" type="number" min="0" step="0.01" value="50" placeholder="Tk"
+                       style="width:110px" title="First subscription amount received (optional)">
                 <button class="btn primary small" type="submit">Approve</button>
               </form>
               <form method="post" th:action="@{/admin/registrations/{id}/reject(id=${req.id})}"

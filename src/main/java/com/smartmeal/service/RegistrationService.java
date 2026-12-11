@@ -83,6 +83,14 @@ public class RegistrationService {
      * empty mess and removes the request.
      */
     public UserEntity approve(Long requestId) {
+        return approve(requestId, null);
+    }
+
+    /** Approve and record the first subscription payment (amount may be null). */
+    public UserEntity approve(Long requestId, java.math.BigDecimal amount) {
+        if (amount != null && amount.signum() < 0) {
+            throw new IllegalArgumentException("Amount cannot be negative");
+        }
         ManagerRegistrationRequestEntity request = requireRequest(requestId);
         if (users.existsByUsernameIgnoreCase(request.getUsername())) {
             throw new IllegalArgumentException(
@@ -108,6 +116,7 @@ public class RegistrationService {
         payment.setUsername(manager.getUsername());
         payment.setKind("FIRST_SUBSCRIPTION");
         payment.setMonths(1);
+        payment.setAmount(amount);
         payment.setSubscriptionEndsAt(manager.getSubscriptionEndsAt());
         payments.save(payment);
         return manager;
