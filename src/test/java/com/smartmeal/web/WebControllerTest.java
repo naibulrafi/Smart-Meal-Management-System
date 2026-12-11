@@ -566,8 +566,8 @@ class WebControllerTest {
 
                 mvc.perform(post("/change-password").cookie(member)
                                 .param("currentPassword", "first-password-1")
-                                .param("newPassword", "second-password-2")
-                                .param("confirmPassword", "second-password-2"))
+                                .param("newPassword", "pw22")
+                                .param("confirmPassword", "pw22"))
                                 .andExpect(redirectedUrl("/dashboard"))
                                 .andExpect(flash().attributeExists("success"));
 
@@ -576,7 +576,7 @@ class WebControllerTest {
                                 .param("username", "pwuser1")
                                 .param("password", "first-password-1"))
                                 .andExpect(redirectedUrl("/login"));
-                loginAs("pwuser1", "second-password-2");
+                loginAs("pwuser1", "pw22");
         }
 
         @Test
@@ -614,11 +614,11 @@ class WebControllerTest {
 
                 mvc.perform(post("/members/reset-password").cookie(admin)
                                 .param("memberId", String.valueOf(memberId))
-                                .param("newPassword", "reset-password-9"))
+                                .param("newPassword", "pw99"))
                                 .andExpect(redirectedUrl("/members"))
                                 .andExpect(flash().attributeExists("success"));
 
-                loginAs("pwuser3", "reset-password-9");
+                loginAs("pwuser3", "pw99");
         }
 
         @Test

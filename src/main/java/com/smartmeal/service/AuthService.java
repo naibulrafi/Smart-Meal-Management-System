@@ -137,9 +137,9 @@ public class AuthService {
             }
         }
         String password = request.password();
-        if (password == null || password.isBlank() || password.length() < 12 || password.length() > 72
+        if (password == null || password.isBlank() || password.length() < 4 || password.length() > 72
                 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("A password of 12 to 72 characters is required");
+            throw new IllegalArgumentException("A password of 4 to 72 characters is required");
         }
         UserRole role = "MANAGER".equalsIgnoreCase(request.role()) ? UserRole.MANAGER : UserRole.MEMBER;
 
@@ -164,9 +164,9 @@ public class AuthService {
         entity.setPhone(request.phone());
         entity.setRoomNo(request.roomNo());
         if (request.password() != null && !request.password().isBlank()) {
-            if (request.password().length() < 12 || request.password().length() > 72
+            if (request.password().length() < 4 || request.password().length() > 72
                     || request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-                throw new IllegalArgumentException("Password must be 12 to 72 characters");
+                throw new IllegalArgumentException("Password must be 4 to 72 characters");
             }
             entity.setPasswordHash(PasswordHasher.hash(request.password()));
         }
@@ -196,9 +196,9 @@ public class AuthService {
     }
 
     private static void validatePassword(String password) {
-        if (password == null || password.isBlank() || password.length() < 12 || password.length() > 72
+        if (password == null || password.isBlank() || password.length() < 4 || password.length() > 72
                 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password must be 12 to 72 characters");
+            throw new IllegalArgumentException("Password must be 4 to 72 characters");
         }
     }
 
