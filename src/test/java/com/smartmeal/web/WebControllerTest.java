@@ -1108,6 +1108,20 @@ class WebControllerTest {
                 org.junit.jupiter.api.Assertions.assertTrue(mealsPage.contains("Set meal for all members"));
                 org.junit.jupiter.api.Assertions.assertFalse(mealsPage.contains("/delete"),
                         "meal delete button removed; edit by re-saving");
+                org.junit.jupiter.api.Assertions.assertTrue(mealsPage.contains("/meals?edit="),
+                        "meal edit button present");
+                String mealMarker = "/meals?edit=";
+                int mealAt = mealsPage.indexOf(mealMarker);
+                int mealEnd = mealAt + mealMarker.length();
+                while (mealEnd < mealsPage.length()
+                                && Character.isDigit(mealsPage.charAt(mealEnd))) {
+                        mealEnd++;
+                }
+                long editMealId = Long.parseLong(
+                                mealsPage.substring(mealAt + mealMarker.length(), mealEnd));
+                mvc.perform(get("/meals").param("month", "2025-02")
+                                .param("edit", String.valueOf(editMealId)).cookie(admin))
+                                .andExpect(content().string(containsString("Edit meal record")));
                 // several members got a record that day
                 int rows = mealsPage.split("2025-02-10").length - 1;
                 org.junit.jupiter.api.Assertions.assertTrue(rows >= 3,

@@ -111,6 +111,17 @@ public class MealAccountService implements MealManageable {
         return updated;
     }
 
+    /** One meal record of the caller's mess, for the edit form. */
+    @Transactional(readOnly = true)
+    public MealEntity getMeal(Long mealId, Long messOwnerId) {
+        MealEntity meal = mealRepository.findById(mealId)
+                .orElseThrow(() -> new IllegalArgumentException("No meal record with id " + mealId));
+        if (!messOwnerId.equals(meal.getMessOwnerId())) {
+            throw new IllegalArgumentException("That meal record belongs to another mess");
+        }
+        return meal;
+    }
+
     /** Removes a meal row of the caller's own mess. */
     public void deleteMeal(Long mealId, Long messOwnerId) {
         MealEntity meal = mealRepository.findById(mealId)

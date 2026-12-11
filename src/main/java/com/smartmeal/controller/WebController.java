@@ -601,7 +601,8 @@ public class WebController {
     // ==================================================================
 
     @GetMapping("/meals")
-    public String mealPage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+    public String mealPage(@RequestParam(required = false) String month,
+            @RequestParam(required = false) Long edit, HttpSession session, Model model) {
         if (!SessionUser.isLoggedIn(session)) {
             return "redirect:/login";
         }
@@ -618,6 +619,16 @@ public class WebController {
                     meals.listMeals(selectedMonth, SessionUser.id(session), SessionUser.messOwnerId(session)));
         }
         model.addAttribute("today", LocalDate.now());
+        if (edit != null) {
+            try {
+                var editingMeal = meals.getMeal(edit, SessionUser.messOwnerId(session));
+                if (admin || editingMeal.getMemberId().equals(SessionUser.id(session))) {
+                    model.addAttribute("editing", editingMeal);
+                }
+            } catch (RuntimeException ignored) {
+                // unknown/other-mess id: just show the normal page
+            }
+        }
         return "meals";
     }
 

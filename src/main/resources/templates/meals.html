@@ -47,8 +47,8 @@
   <section class="panel">
     <div class="panel-heading">
       <div>
-        <h2>Record a meal</h2>
-        <p class="muted">One record per member per day. Saving again updates that day.</p>
+        <h2 th:text="${editing != null ? 'Edit meal record' : 'Record a meal'}">Record a meal</h2>
+        <p class="muted">One record per member per day. Saving again updates that day. Set 0 for a meal not eaten.</p>
       </div>
     </div>
 
@@ -59,6 +59,7 @@
         <select id="memberId" name="memberId" required>
           <option value="">Choose member</option>
           <option th:each="m : ${members}" th:value="${m.id}"
+                  th:selected="${editing != null and m.id == editing.memberId}"
                   th:text="${m.fullName + ' (' + (m.role == 'MEMBER' or m.role == 'MANAGER' ? (m.roomNo ?: 'No room') : m.role) + ')'}"></option>
         </select>
       </div>
@@ -70,26 +71,28 @@
 
       <div class="field">
         <label for="date">Date</label>
-        <input id="date" type="date" name="date" th:value="${today}" th:max="${today}" required>
+        <input id="date" type="date" name="date" th:value="${editing != null ? editing.mealDate : today}" th:max="${today}" required>
       </div>
       <div class="field">
         <label for="breakfast">Breakfast</label>
-        <input id="breakfast" type="number" name="breakfast" min="0" max="5" value="0" required>
+        <input id="breakfast" type="number" name="breakfast" min="0" max="5" th:value="${editing != null ? editing.breakfast : 0}" required>
       </div>
       <div class="field">
         <label for="lunch">Lunch</label>
-        <input id="lunch" type="number" name="lunch" min="0" max="5" value="0" required>
+        <input id="lunch" type="number" name="lunch" min="0" max="5" th:value="${editing != null ? editing.lunch : 0}" required>
       </div>
       <div class="field">
         <label for="dinner">Dinner</label>
-        <input id="dinner" type="number" name="dinner" min="0" max="5" value="0" required>
+        <input id="dinner" type="number" name="dinner" min="0" max="5" th:value="${editing != null ? editing.dinner : 0}" required>
       </div>
       <div class="field wide">
         <label for="note">Note</label>
-        <input id="note" name="note" placeholder="Optional note">
+        <input id="note" name="note" placeholder="Optional note" th:value="${editing != null ? editing.note : ''}">
       </div>
       <div class="field form-action">
-        <button class="btn primary" type="submit">Save meal record</button>
+        <button class="btn primary" type="submit"
+                th:text="${editing != null ? 'Save changes' : 'Save meal record'}">Save meal record</button>
+        <a class="btn light" th:if="${editing != null}" th:href="@{/meals(month=${month})}">Cancel</a>
       </div>
     </form>
   </section>
@@ -116,6 +119,7 @@
           <th class="num">Dinner</th>
           <th class="num">Total</th>
           <th>Note</th>
+          <th></th>
         </tr>
         </thead>
         <tbody>
@@ -128,6 +132,7 @@
           <td class="num" th:text="${m.dinner}">0</td>
           <td class="num"><b th:text="${m.total}">0</b></td>
           <td th:text="${m.note ?: '—'}">—</td>
+          <td><a class="btn light small" th:href="@{/meals(edit=${m.id}, month=${month})}">Edit</a></td>
         </tr>
         <tr th:if="${#lists.isEmpty(mealRows)}">
           <td colspan="9" class="empty">No meal records for this month.</td>
