@@ -59,7 +59,8 @@
       <div class="panel-heading">
         <div>
           <h2>Member balances</h2>
-          <p class="muted">Meal cost and due per member</p>
+          <p class="muted">Highest due first · Total due
+            <strong th:text="${'৳ ' + #numbers.formatDecimal(totalDue, 1, 2)}">৳0</strong></p>
         </div>
         <a th:href="@{/balances(month=${month})}" class="text-link">All balances →</a>
       </div>
@@ -70,7 +71,7 @@
           </thead>
           <tbody>
           <tr th:each="m : ${members}">
-            <td><b th:text="${m.fullName}">Name</b><small class="muted" th:text="${m.roomNo ?: 'No room'}">Room</small></td>
+            <td><b th:text="${m.fullName}">Name</b><small class="muted" th:text="${m.phone ?: (m.roomNo ?: 'No room')}">Phone</small></td>
             <td class="num" th:text="${m.totalMeals}">0</td>
             <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.totalDeposit, 1, 2)}">৳0</td>
             <td class="num" th:classappend="${m.due.signum() > 0} ? 'due' : 'settled'"

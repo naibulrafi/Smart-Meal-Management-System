@@ -9,6 +9,40 @@
 
   <div th:replace="~{fragments :: pageHeading('DAILY TRACKING', 'Meal management', 'Breakfast, lunch and dinner records.', '/meals')}"></div>
 
+
+  <!-- Bulk entry: same meal counts for every active member -->
+  <section class="panel" th:if="${admin}">
+    <div class="panel-heading">
+      <div>
+        <h2>Set meal for all members</h2>
+        <p class="muted">One click sets the same meal counts for every active member on that date.
+          Anyone who ate less or more can be corrected below afterwards.</p>
+      </div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/meals/all}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="bulkDate">Date</label>
+        <input id="bulkDate" type="date" name="date" th:value="${today}" th:max="${today}" required>
+      </div>
+      <div class="field">
+        <label for="bulkBreakfast">Breakfast</label>
+        <input id="bulkBreakfast" type="number" name="breakfast" min="0" max="5" value="1" required>
+      </div>
+      <div class="field">
+        <label for="bulkLunch">Lunch</label>
+        <input id="bulkLunch" type="number" name="lunch" min="0" max="5" value="1" required>
+      </div>
+      <div class="field">
+        <label for="bulkDinner">Dinner</label>
+        <input id="bulkDinner" type="number" name="dinner" min="0" max="5" value="1" required>
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Set for all members</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Record form: admin records for anyone, member records for self -->
   <section class="panel">
     <div class="panel-heading">
@@ -82,7 +116,6 @@
           <th class="num">Dinner</th>
           <th class="num">Total</th>
           <th>Note</th>
-          <th th:if="${admin}"></th>
         </tr>
         </thead>
         <tbody>
@@ -95,12 +128,6 @@
           <td class="num" th:text="${m.dinner}">0</td>
           <td class="num"><b th:text="${m.total}">0</b></td>
           <td th:text="${m.note ?: '—'}">—</td>
-          <td th:if="${admin}">
-            <form method="post" th:action="@{/meals/{id}/delete(id=${m.id}, month=${month})}">
-      <input type="hidden" name="_csrf" th:value="${csrfToken}">
-              <button class="btn danger small" type="submit">Delete</button>
-            </form>
-          </td>
         </tr>
         <tr th:if="${#lists.isEmpty(mealRows)}">
           <td colspan="9" class="empty">No meal records for this month.</td>

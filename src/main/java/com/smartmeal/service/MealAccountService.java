@@ -85,6 +85,32 @@ public class MealAccountService implements MealManageable {
         return toResponse(mealRepository.save(meal), member);
     }
 
+    /**
+     * Sets the same meal counts for every active member of the mess on one
+     * day (bulk entry). Existing records for that day are overwritten;
+     * individual corrections can be made afterwards with saveMeal.
+     *
+     * @return how many members were updated
+     */
+    public int saveMealForAll(LocalDate date, int breakfast, int lunch, int dinner,
+            Long messOwnerId) {
+        validateMealDate(date);
+        if (breakfast < 0 || lunch < 0 || dinner < 0) {
+            throw failMeal("Meal counts cannot be negative");
+        }
+        int updated = 0;
+        for (UserEntity member : userRepository.findByMessOwnerIdOrderByRoleAscFullNameAsc(messOwnerId)) {
+            if (!member.isActive()
+                    || (member.getRole() != UserRole.MEMBER && member.getRole() != UserRole.MANAGER)) {
+                continue;
+            }
+            saveMeal(new MealRequest(member.getId(), date, breakfast, lunch, dinner, null),
+                    messOwnerId);
+            updated++;
+        }
+        return updated;
+    }
+
     /** Removes a meal row of the caller's own mess. */
     public void deleteMeal(Long mealId, Long messOwnerId) {
         MealEntity meal = mealRepository.findById(mealId)
@@ -225,6 +251,56 @@ public class MealAccountService implements MealManageable {
         }
         TransactionEntity tx = new TransactionEntity(kind, request.date(), request.amount());
         tx.setMessOwnerId(messOwnerId);
+        tx.setCategory(request.category());
+        tx.setCounterparty(request.marketOrVendor());
+        tx.setNote(request.note());
+        return transactionRepository.save(tx);
+    }
+
+    /** One transaction of the caller's mess, for the edit form. */
+    @Transactional(readOnly = true)
+    public TransactionEntity getTransaction(Long id, Long messOwnerId) {
+        TransactionEntity tx = transactionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("No transaction with id " + id));
+        if (!messOwnerId.equals(tx.getMessOwnerId())) {
+            throw new IllegalArgumentException("That entry belongs to another mess");
+        }
+        return tx;
+    }
+
+    /** Edits a deposit in place (delete remains available for wrong entries). */
+    public TransactionEntity updateDeposit(Long id, Long memberId, LocalDate date,
+            BigDecimal amount, String paymentMethod, String note, Long messOwnerId) {
+        TransactionEntity tx = getTransaction(id, messOwnerId);
+        if (tx.getKind() != TransactionKind.DEPOSIT) {
+            throw new IllegalArgumentException("That entry is not a deposit");
+        }
+        requireSameMess(requireMember(memberId), messOwnerId);
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw failAmount("Deposit must be greater than zero");
+        }
+        tx.setMemberId(memberId);
+        tx.setTxDate(date);
+        tx.setAmount(amount);
+        tx.setPaymentMethod(paymentMethod);
+        tx.setNote(note);
+        return transactionRepository.save(tx);
+    }
+
+    /** Edits a bazar/other expense in place. */
+    public TransactionEntity updateExpense(Long id, ExpenseRequest request, Long messOwnerId) {
+        TransactionEntity tx = getTransaction(id, messOwnerId);
+        if (tx.getKind() == TransactionKind.DEPOSIT) {
+            throw new IllegalArgumentException("That entry is not an expense");
+        }
+        if (request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw failAmount("Expense must be greater than zero");
+        }
+        tx.setKind("BAZAR".equalsIgnoreCase(request.kind())
+                ? TransactionKind.BAZAR
+                : TransactionKind.OTHER_EXPENSE);
+        tx.setTxDate(request.date());
+        tx.setAmount(request.amount());
         tx.setCategory(request.category());
         tx.setCounterparty(request.marketOrVendor());
         tx.setNote(request.note());

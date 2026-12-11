@@ -71,6 +71,49 @@
     </form>
   </section>
 
+
+  <!-- Admin: edit a deposit -->
+  <section class="panel" th:if="${admin and editing != null}">
+    <div class="panel-heading">
+      <div><h2>Edit deposit</h2><p class="muted">Change the values and save. Delete stays available in the history below.</p></div>
+      <a class="btn light small" th:href="@{/deposits(month=${month})}">Cancel</a>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/deposits/{id}/edit(id=${editing.id}, month=${month})}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="editMemberId">Member</label>
+        <select id="editMemberId" name="memberId" required>
+          <option th:each="m : ${members}" th:value="${m.id}" th:selected="${m.id == editing.memberId}"
+                  th:text="${m.fullName + ' (' + m.role + ')'}"></option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="editDate">Date</label>
+        <input id="editDate" type="date" name="date" th:value="${editing.txDate}" required>
+      </div>
+      <div class="field">
+        <label for="editAmount">Amount (৳)</label>
+        <input id="editAmount" type="number" name="amount" min="0.01" step="0.01" th:value="${editing.amount}" required>
+      </div>
+      <div class="field">
+        <label for="editPaymentMethod">Payment method</label>
+        <select id="editPaymentMethod" name="paymentMethod">
+          <option value="CASH" th:selected="${editing.paymentMethod == 'CASH'}">Cash</option>
+          <option value="BKASH" th:selected="${editing.paymentMethod == 'BKASH'}">bKash</option>
+          <option value="NAGAD" th:selected="${editing.paymentMethod == 'NAGAD'}">Nagad</option>
+          <option value="BANK" th:selected="${editing.paymentMethod == 'BANK'}">Bank</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="editNote">Note</label>
+        <input id="editNote" name="note" th:value="${editing.note}" placeholder="Optional note">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Admin: all deposits -->
   <section class="panel" th:if="${admin}">
     <div class="panel-heading"><div><h2>Deposit history</h2><p class="muted" th:text="${'For ' + month}">Month</p></div></div>
@@ -84,7 +127,8 @@
           <td class="muted" th:text="${t.description}">Description</td>
           <td class="num positive" th:text="${'+ ৳ ' + #numbers.formatDecimal(t.amount, 1, 2)}">৳0</td>
           <td>
-            <form method="post" th:action="@{/deposits/{id}/delete(id=${t.id}, month=${month})}">
+            <a class="btn light small" th:href="@{/deposits(edit=${t.id}, month=${month})}">Edit</a>
+            <form method="post" th:action="@{/deposits/{id}/delete(id=${t.id}, month=${month})}" style="display:inline">
               <input type="hidden" name="_csrf" th:value="${csrfToken}">
               <button class="btn danger small" type="submit">Delete</button>
             </form>

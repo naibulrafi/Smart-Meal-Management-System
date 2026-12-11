@@ -1091,4 +1091,92 @@ class WebControllerTest {
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/dashboard"));
         }
+
+        @Test
+        void bulkMealAndEditDepositExpense() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long rafiId = userIdOf(admin, "rafi");
+
+                // bulk: one click sets the same meal for every active member
+                mvc.perform(post("/meals/all").cookie(admin)
+                                .param("date", "2025-02-10")
+                                .param("breakfast", "1").param("lunch", "1").param("dinner", "1"))
+                                .andExpect(flash().attributeExists("success"));
+                String mealsPage = mvc.perform(get("/meals").param("month", "2025-02").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(mealsPage.contains("Set meal for all members"));
+                org.junit.jupiter.api.Assertions.assertFalse(mealsPage.contains("/delete"),
+                        "meal delete button removed; edit by re-saving");
+                // several members got a record that day
+                int rows = mealsPage.split("2025-02-10").length - 1;
+                org.junit.jupiter.api.Assertions.assertTrue(rows >= 3,
+                        "bulk meal should create rows for multiple members, got " + rows);
+
+                // deposit edit: create 111, edit to 222
+                mvc.perform(post("/deposits").cookie(admin)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2025-02-11")
+                                .param("amount", "111")
+                                .param("paymentMethod", "CASH"))
+                                .andExpect(flash().attributeExists("success"));
+                String depositsPage = mvc.perform(get("/deposits").param("month", "2025-02").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                String depMarker = "/deposits?edit=";
+                int depAt = depositsPage.indexOf(depMarker);
+                org.junit.jupiter.api.Assertions.assertTrue(depAt >= 0, "edit link present");
+                int depEnd = depAt + depMarker.length();
+                while (depEnd < depositsPage.length()
+                                && Character.isDigit(depositsPage.charAt(depEnd))) {
+                        depEnd++;
+                }
+                long depositId = Long.parseLong(
+                                depositsPage.substring(depAt + depMarker.length(), depEnd));
+                mvc.perform(get("/deposits").param("month", "2025-02")
+                                .param("edit", String.valueOf(depositId)).cookie(admin))
+                                .andExpect(content().string(containsString("Edit deposit")));
+                mvc.perform(post("/deposits/" + depositId + "/edit").cookie(admin)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2025-02-11")
+                                .param("amount", "222")
+                                .param("paymentMethod", "BKASH")
+                                .param("month", "2025-02"))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(get("/deposits").param("month", "2025-02").cookie(admin))
+                                .andExpect(content().string(containsString("222")));
+
+                // expense edit: create 333, edit to 444
+                mvc.perform(post("/expenses").cookie(admin)
+                                .param("kind", "BAZAR")
+                                .param("date", "2025-02-12")
+                                .param("amount", "333")
+                                .param("category", "Groceries"))
+                                .andExpect(flash().attributeExists("success"));
+                String expensesPage = mvc.perform(get("/expenses").param("month", "2025-02").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                String expMarker = "/expenses?edit=";
+                int expAt = expensesPage.indexOf(expMarker);
+                org.junit.jupiter.api.Assertions.assertTrue(expAt >= 0, "edit link present");
+                int expEnd = expAt + expMarker.length();
+                while (expEnd < expensesPage.length()
+                                && Character.isDigit(expensesPage.charAt(expEnd))) {
+                        expEnd++;
+                }
+                long expenseId = Long.parseLong(
+                                expensesPage.substring(expAt + expMarker.length(), expEnd));
+                mvc.perform(post("/expenses/" + expenseId + "/edit").cookie(admin)
+                                .param("kind", "BAZAR")
+                                .param("date", "2025-02-12")
+                                .param("amount", "444")
+                                .param("category", "Groceries")
+                                .param("month", "2025-02"))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(get("/expenses").param("month", "2025-02").cookie(admin))
+                                .andExpect(content().string(containsString("444")));
+
+                // dashboard member balances sorted with total due
+                Cookie[] manager = loginAs("manager", "member123");
+                mvc.perform(get("/admin/dashboard").cookie(manager))
+                                .andExpect(content().string(containsString("Total due")));
+        }
 }

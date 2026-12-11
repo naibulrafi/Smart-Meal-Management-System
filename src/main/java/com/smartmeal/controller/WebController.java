@@ -416,7 +416,13 @@ public class WebController {
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("report", reports.monthlyReport(selectedMonth, messId));
-        model.addAttribute("members", auth.listMembers(selectedMonth, messId));
+        var dashboardMembers = auth.listMembers(selectedMonth, messId).stream()
+                .sorted((a, b) -> b.due().compareTo(a.due()))
+                .toList();
+        model.addAttribute("members", dashboardMembers);
+        model.addAttribute("totalDue", dashboardMembers.stream()
+                .map(m -> m.due().signum() > 0 ? m.due() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
         model.addAttribute("todayMeals", meals.todayMeals(messId));
         var latest = reports.transactions(selectedMonth, null, messId);
         model.addAttribute("transactions", latest);
@@ -638,6 +644,27 @@ public class WebController {
         return "redirect:/meals";
     }
 
+    /** Manager: set the same meal counts for every active member on one day. */
+    @PostMapping("/meals/all")
+    public String saveMealForAll(@RequestParam LocalDate date,
+            @RequestParam(defaultValue = "0") int breakfast,
+            @RequestParam(defaultValue = "0") int lunch,
+            @RequestParam(defaultValue = "0") int dinner,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            int updated = meals.saveMealForAll(date, breakfast, lunch, dinner,
+                    SessionUser.messOwnerId(session));
+            flash.addFlashAttribute("success",
+                    "Meal set for " + updated + " member(s) on " + date + ".");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/meals";
+    }
+
     @PostMapping("/meals/{id}/delete")
     public String deleteMeal(@PathVariable Long id, @RequestParam(required = false) String month,
             HttpSession session, RedirectAttributes flash) {
@@ -658,7 +685,8 @@ public class WebController {
     // ==================================================================
 
     @GetMapping("/deposits")
-    public String depositPage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+    public String depositPage(@RequestParam(required = false) String month,
+            @RequestParam(required = false) Long edit, HttpSession session, Model model) {
         if (!SessionUser.isLoggedIn(session)) {
             return "redirect:/login";
         }
@@ -673,6 +701,14 @@ public class WebController {
             model.addAttribute("deposits",
                     reports.transactions(selectedMonth, null, SessionUser.messOwnerId(session)).stream()
                     .filter(t -> "DEPOSIT".equals(t.type())).toList());
+            if (edit != null) {
+                try {
+                    model.addAttribute("editing", meals.getTransaction(edit,
+                            SessionUser.messOwnerId(session)));
+                } catch (RuntimeException ignored) {
+                    // unknown/other-mess id: just show the normal page
+                }
+            }
         }
         return "deposits";
     }
@@ -691,6 +727,27 @@ public class WebController {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/deposits";
+    }
+
+    /** Admin-only: edit a deposit (delete stays for wrong entries). */
+    @PostMapping("/deposits/{id}/edit")
+    public String editDeposit(@PathVariable Long id, @RequestParam Long memberId,
+            @RequestParam LocalDate date, @RequestParam BigDecimal amount,
+            @RequestParam(required = false) String paymentMethod,
+            @RequestParam(required = false) String note,
+            @RequestParam(required = false) String month,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.updateDeposit(id, memberId, date, amount, paymentMethod, note,
+                    SessionUser.messOwnerId(session));
+            flash.addFlashAttribute("success", "Deposit updated.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/deposits?month=" + normalizeMonth(month);
     }
 
     /** Admin-only: remove a wrongly entered deposit. */
@@ -714,7 +771,8 @@ public class WebController {
     // ==================================================================
 
     @GetMapping("/expenses")
-    public String expensePage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+    public String expensePage(@RequestParam(required = false) String month,
+            @RequestParam(required = false) Long edit, HttpSession session, Model model) {
         if (!SessionUser.isLoggedIn(session)) {
             return "redirect:/login";
         }
@@ -727,6 +785,14 @@ public class WebController {
         model.addAttribute("expenses",
                 reports.transactions(selectedMonth, null, SessionUser.messOwnerId(session)).stream()
                 .filter(t -> !"DEPOSIT".equals(t.type())).toList());
+        if (admin && edit != null) {
+            try {
+                model.addAttribute("editing", meals.getTransaction(edit,
+                        SessionUser.messOwnerId(session)));
+            } catch (RuntimeException ignored) {
+                // unknown/other-mess id: just show the normal page
+            }
+        }
         return "expenses";
     }
 
@@ -745,6 +811,28 @@ public class WebController {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/expenses";
+    }
+
+    /** Admin-only: edit an expense (delete stays for wrong entries). */
+    @PostMapping("/expenses/{id}/edit")
+    public String editExpense(@PathVariable Long id, @RequestParam String kind,
+            @RequestParam LocalDate date, @RequestParam BigDecimal amount,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String vendor,
+            @RequestParam(required = false) String note,
+            @RequestParam(required = false) String month,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.updateExpense(id, new ExpenseRequest(kind, date, amount, category, vendor, note),
+                    SessionUser.messOwnerId(session));
+            flash.addFlashAttribute("success", "Expense updated.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/expenses?month=" + normalizeMonth(month);
     }
 
     /** Admin-only: remove a wrongly entered bazar/other expense. */
