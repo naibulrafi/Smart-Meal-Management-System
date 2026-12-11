@@ -189,14 +189,16 @@ public class WebController {
     // ==================================================================
 
     @GetMapping("/admin/managers")
-    public String managers(HttpSession session, Model model) {
+    public String managers(@RequestParam(required = false) String q,
+            HttpSession session, Model model) {
         if (!SessionUser.isSuperAdmin(session)) {
             return "redirect:/dashboard";
         }
-        var managers = superAdmin.managers();
+        var managers = superAdmin.managers(q);
         model.addAttribute("activePage", "managers");
         model.addAttribute("managers", managers);
-        model.addAttribute("totalManagers", managers.size());
+        model.addAttribute("totalManagers", superAdmin.managers().size());
+        model.addAttribute("q", q == null ? "" : q);
         return "admin/managers";
     }
 

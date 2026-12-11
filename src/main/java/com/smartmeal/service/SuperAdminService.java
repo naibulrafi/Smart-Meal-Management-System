@@ -44,12 +44,31 @@ public class SuperAdminService {
 
     @Transactional(readOnly = true)
     public List<ManagerRow> managers() {
+        return managers(null);
+    }
+
+    /**
+     * Managers list, optionally filtered by a search text matched against
+     * name, username, mobile number and mess name (partial, any case).
+     */
+    @Transactional(readOnly = true)
+    public List<ManagerRow> managers(String query) {
+        String q = query == null ? "" : query.trim().toLowerCase();
         return users.findByRoleOrderByCreatedAtAsc(UserRole.MANAGER).stream()
                 .filter(u -> u.getId().equals(u.getMessOwnerId()))
+                .filter(u -> q.isEmpty()
+                        || contains(u.getFullName(), q)
+                        || contains(u.getUsername(), q)
+                        || contains(u.getPhone(), q)
+                        || contains(u.getMessName(), q))
                 .map(u -> new ManagerRow(u.getId(), u.getFullName(), u.getUsername(), u.getPhone(),
                         u.getMessName(), u.getCreatedAt(), u.getSubscriptionEndsAt(),
                         statusOf(u), Math.max(0, users.countByMessOwnerId(u.getId()) - 1)))
                 .toList();
+    }
+
+    private static boolean contains(String value, String lowerQuery) {
+        return value != null && value.toLowerCase().contains(lowerQuery);
     }
 
     /** Platform overview numbers for the super admin dashboard. */

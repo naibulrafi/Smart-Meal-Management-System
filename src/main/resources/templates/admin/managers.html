@@ -29,7 +29,21 @@
         <p class="muted">Expired subscriptions lock the manager's whole mess automatically.</p></div>
     </div>
 
-    <p class="muted" th:if="${#lists.isEmpty(managers)}">No managers yet. Approved registrations will appear here.</p>
+    <form class="form-grid" method="get" th:action="@{/admin/managers}">
+      <div class="field">
+        <label for="managerSearch">Search manager</label>
+        <input id="managerSearch" name="q" type="search" th:value="${q}"
+               placeholder="Name, username, mobile or mess name">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Search</button>
+        <a class="btn light" th:if="${q != null and !q.isEmpty()}" th:href="@{/admin/managers}">Clear</a>
+      </div>
+    </form>
+
+    <p class="muted" th:if="${#lists.isEmpty(managers) and (q == null or q.isEmpty())}">No managers yet. Approved registrations will appear here.</p>
+    <p class="muted" th:if="${#lists.isEmpty(managers) and q != null and !q.isEmpty()}"
+       th:text="${'No manager found for ' + q + '.'}">No manager found.</p>
 
     <div class="table-wrap" th:unless="${#lists.isEmpty(managers)}">
       <table>

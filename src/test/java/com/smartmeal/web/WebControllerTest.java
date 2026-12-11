@@ -1014,4 +1014,26 @@ class WebControllerTest {
                                 .andExpect(redirectedUrl("/dashboard"));
                 loginAs("resetmanager", "new-pass-99");
         }
+
+        @Test
+        void superAdminSearchesManagers() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "searchmanager", "Searchable Person");
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+
+                // partial name search finds only the matching manager
+                String found = mvc.perform(get("/admin/managers").param("q", "searchable").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(found.contains("searchmanager"));
+                org.junit.jupiter.api.Assertions.assertFalse(found.contains("resetmanager"),
+                        "non-matching managers must be filtered out");
+
+                // mobile search works too, unknown text finds nobody
+                mvc.perform(get("/admin/managers").param("q", "01712345678").cookie(admin))
+                                .andExpect(content().string(containsString("searchmanager")));
+                mvc.perform(get("/admin/managers").param("q", "zzzz-nobody").cookie(admin))
+                                .andExpect(content().string(containsString("No manager found")));
+        }
 }
