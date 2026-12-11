@@ -84,17 +84,29 @@ public class AuthService {
         }
         User user = mapper.toDomain(entity);
         Long messOwnerId = entity.getMessOwnerId() != null ? entity.getMessOwnerId() : entity.getId();
+        String badge = switch (entity.getRole()) {
+            case ADMIN -> "SUPER ADMIN";
+            case MANAGER -> "MANAGER";
+            case MEMBER -> "MEMBER";
+            case STAFF -> "STAFF";
+        };
+        String messName = entity.getMessName();
+        if ((messName == null || messName.isBlank()) && !messOwnerId.equals(entity.getId())) {
+            messName = userRepository.findById(messOwnerId)
+                    .map(UserEntity::getMessName).orElse(null);
+        }
         return new LoginResponse(
                 user.getId(),
                 user.getUsername(),
                 user.getFullName(),
                 user.getRoleName(),
-                user.getRole(),
+                badge,
                 user.getDashboardTitle(),
                 user.describePermissions(),
                 user.isAdminLevel(),
                 messOwnerId,
-                entity.getRole() == UserRole.ADMIN);
+                entity.getRole() == UserRole.ADMIN,
+                messName);
     }
 
     /** Kept to show how the checked exception would be handled explicitly. */

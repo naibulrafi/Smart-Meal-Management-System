@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments :: head('Admin Dashboard')}"></head>
+<head th:replace="~{fragments :: head('Dashboard')}"></head>
 <body>
 <div th:replace="~{fragments :: nav}"></div>
 
 <main class="container">
   <div th:replace="~{fragments :: alerts}"></div>
 
-  <div th:replace="~{fragments :: pageHeading('OVERVIEW', 'Admin dashboard', 'Mess accounts at a glance.', '/admin/dashboard')}"></div>
+  <div th:replace="~{fragments :: pageHeading('OVERVIEW', ${dashboardHeading}, ${dashboardSubtitle}, '/admin/dashboard')}"></div>
 
   <!-- KPI cards -->
   <section class="stats">

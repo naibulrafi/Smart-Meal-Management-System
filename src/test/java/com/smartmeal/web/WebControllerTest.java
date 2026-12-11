@@ -134,7 +134,7 @@ class WebControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("admin/dashboard"))
                                 .andExpect(model().attributeExists("report", "members", "todayMeals"))
-                                .andExpect(content().string(containsString("Admin dashboard")))
+                                .andExpect(content().string(containsString("Super Admin Dashboard")))
                                 .andExpect(content().string(containsString("Member balances")));
         }
 
@@ -511,7 +511,7 @@ class WebControllerTest {
 
                 mvc.perform(get("/dashboard").param("month", "2001-01").cookie(session))
                                 .andExpect(status().isOk())
-                                .andExpect(content().string(containsString("Admin dashboard")));
+                                .andExpect(content().string(containsString("Super Admin Dashboard")));
         }
 
         // ------------------------------------------------------------------
@@ -824,7 +824,9 @@ class WebControllerTest {
                 Cookie[] manager = loginAs("newmanager1", "manager-pass-1");
                 mvc.perform(get("/dashboard").cookie(manager))
                                 .andExpect(status().isOk())
-                                .andExpect(view().name("admin/dashboard"));
+                                .andExpect(view().name("admin/dashboard"))
+                                .andExpect(content().string(containsString("New Manager One Mess")))
+                                .andExpect(content().string(containsString("MANAGER")));
                 String membersPage = mvc.perform(get("/members").cookie(manager))
                                 .andExpect(status().isOk())
                                 .andReturn().getResponse().getContentAsString();

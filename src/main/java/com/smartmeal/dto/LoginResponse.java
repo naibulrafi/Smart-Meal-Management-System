@@ -17,5 +17,6 @@ public record LoginResponse(
                 String permissions,
                 boolean adminLevel,
                 Long messOwnerId,
-                boolean superAdmin) {
+                boolean superAdmin,
+                String messName) {
 }

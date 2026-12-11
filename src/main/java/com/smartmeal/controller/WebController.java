@@ -95,6 +95,7 @@ public class WebController {
             session.setAttribute(SessionUser.DASHBOARD_TITLE, user.dashboardTitle());
             session.setAttribute(SessionUser.MESS_OWNER_ID, user.messOwnerId());
             session.setAttribute(SessionUser.SUPER_ADMIN, user.superAdmin());
+            session.setAttribute(SessionUser.MESS_NAME, user.messName());
             return "redirect:/dashboard";
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -267,6 +268,16 @@ public class WebController {
     private void loadAdminDashboard(String month, HttpSession session, Model model) {
         String selectedMonth = normalizeMonth(month);
         Long messId = SessionUser.messOwnerId(session);
+        String messName = SessionUser.messName(session);
+        if (SessionUser.isSuperAdmin(session)) {
+            model.addAttribute("dashboardHeading", "Super Admin Dashboard");
+            model.addAttribute("dashboardSubtitle",
+                    "Meal Manager BD platform and your mess at a glance.");
+        } else {
+            model.addAttribute("dashboardHeading",
+                    messName != null && !messName.isBlank() ? messName : "Manager Dashboard");
+            model.addAttribute("dashboardSubtitle", "Manager dashboard - mess accounts at a glance.");
+        }
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("report", reports.monthlyReport(selectedMonth, messId));

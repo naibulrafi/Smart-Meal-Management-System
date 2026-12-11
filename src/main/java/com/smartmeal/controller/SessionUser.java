@@ -24,6 +24,7 @@ final class SessionUser {
     static final String DASHBOARD_TITLE = "dashboardTitle";
     static final String MESS_OWNER_ID = "messOwnerId";
     static final String SUPER_ADMIN = "superAdmin";
+    static final String MESS_NAME = "messName";
 
     private SessionUser() {
     }
@@ -71,6 +72,11 @@ final class SessionUser {
                     org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in required");
         }
         return messId;
+    }
+
+    static String messName(HttpSession session) {
+        Object value = session.getAttribute(MESS_NAME);
+        return value == null ? null : value.toString();
     }
 
     static String fullName(HttpSession session) {
