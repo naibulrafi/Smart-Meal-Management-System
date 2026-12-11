@@ -76,15 +76,21 @@
     <div class="panel-heading"><div><h2>Deposit history</h2><p class="muted" th:text="${'For ' + month}">Month</p></div></div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Date</th><th>Member</th><th>Description</th><th class="num">Amount</th></tr></thead>
+        <thead><tr><th>Date</th><th>Member</th><th>Description</th><th class="num">Amount</th><th></th></tr></thead>
         <tbody>
         <tr th:each="t : ${deposits}">
           <td th:text="${t.date}">Date</td>
           <td th:text="${t.memberName ?: '—'}">—</td>
           <td class="muted" th:text="${t.description}">Description</td>
           <td class="num positive" th:text="${'+ ৳ ' + #numbers.formatDecimal(t.amount, 1, 2)}">৳0</td>
+          <td>
+            <form method="post" th:action="@{/deposits/{id}/delete(id=${t.id}, month=${month})}">
+              <input type="hidden" name="_csrf" th:value="${csrfToken}">
+              <button class="btn danger small" type="submit">Delete</button>
+            </form>
+          </td>
         </tr>
-        <tr th:if="${#lists.isEmpty(deposits)}"><td colspan="4" class="empty">No deposits recorded this month.</td></tr>
+        <tr th:if="${#lists.isEmpty(deposits)}"><td colspan="5" class="empty">No deposits recorded this month.</td></tr>
         </tbody>
       </table>
     </div>

@@ -330,8 +330,9 @@ class WebControllerTest {
                 long mealId = Long.parseLong(mealJson.split("\"id\":")[1].split(",")[0].trim());
                 mvc.perform(post("/meals/" + mealId + "/delete").cookie(rafi))
                                 .andExpect(redirectedUrl("/dashboard"));
-                mvc.perform(post("/meals/" + mealId + "/delete").cookie(admin))
-                                .andExpect(redirectedUrl("/meals"));
+                mvc.perform(post("/meals/" + mealId + "/delete").cookie(admin)
+                                .param("month", "2026-01"))
+                                .andExpect(redirectedUrl("/meals?month=2026-01"));
         }
 
         @Test
@@ -640,5 +641,92 @@ class WebControllerTest {
 
                 // password is unchanged
                 loginAs("pwuser4", "first-password-1");
+        }
+
+        // ------------------------------------------------------------------
+        // deleting wrong entries + month isolation
+        // ------------------------------------------------------------------
+
+        /** Delete-form id from the table row that shows the given amount. */
+        private long deleteIdForAmount(String html, String prefix, String amount) {
+                for (String row : html.split("<tr")) {
+                        if (row.contains(amount)) {
+                                java.util.regex.Matcher m = java.util.regex.Pattern
+                                                .compile(prefix + "/(\\d+)/delete").matcher(row);
+                                if (m.find()) {
+                                        return Long.parseLong(m.group(1));
+                                }
+                        }
+                }
+                throw new IllegalStateException("No delete form for amount " + amount);
+        }
+
+        @Test
+        void adminCanDeleteDepositAndExpenseEntries() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long rafiId = userIdOf(admin, "rafi");
+
+                mvc.perform(post("/deposits").cookie(admin)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2026-02-10")
+                                .param("amount", "777.77")
+                                .param("paymentMethod", "CASH"))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(post("/expenses").cookie(admin)
+                                .param("kind", "BAZAR")
+                                .param("date", "2026-02-10")
+                                .param("amount", "333.33")
+                                .param("category", "Wrong entry"))
+                                .andExpect(flash().attributeExists("success"));
+
+                String depositsPage = mvc.perform(get("/deposits").param("month", "2026-02").cookie(admin))
+                                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(depositsPage.contains("777.77"));
+                long depositId = deleteIdForAmount(depositsPage, "/deposits", "777.77");
+
+                String expensesPage = mvc.perform(get("/expenses").param("month", "2026-02").cookie(admin))
+                                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(expensesPage.contains("333.33"));
+                long expenseId = deleteIdForAmount(expensesPage, "/expenses", "333.33");
+
+                // a plain member may not delete entries
+                Cookie[] member = loginAs("rafi", "member123");
+                mvc.perform(post("/expenses/" + expenseId + "/delete").cookie(member))
+                                .andExpect(redirectedUrl("/dashboard"));
+
+                mvc.perform(post("/deposits/" + depositId + "/delete").cookie(admin)
+                                .param("month", "2026-02"))
+                                .andExpect(redirectedUrl("/deposits?month=2026-02"))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(post("/expenses/" + expenseId + "/delete").cookie(admin)
+                                .param("month", "2026-02"))
+                                .andExpect(redirectedUrl("/expenses?month=2026-02"))
+                                .andExpect(flash().attributeExists("success"));
+
+                String depositsAfter = mvc.perform(get("/deposits").param("month", "2026-02").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(depositsAfter.contains("777.77"));
+                String expensesAfter = mvc.perform(get("/expenses").param("month", "2026-02").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(expensesAfter.contains("333.33"));
+        }
+
+        @Test
+        void otherMonthsDoNotShowThisMonthsData() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long rafiId = userIdOf(admin, "rafi");
+                mvc.perform(post("/deposits").cookie(admin)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2026-03-15")
+                                .param("amount", "999.99")
+                                .param("paymentMethod", "CASH"))
+                                .andExpect(flash().attributeExists("success"));
+
+                String march = mvc.perform(get("/deposits").param("month", "2026-03").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(march.contains("999.99"));
+                String april = mvc.perform(get("/deposits").param("month", "2026-04").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(april.contains("999.99"));
         }
 }

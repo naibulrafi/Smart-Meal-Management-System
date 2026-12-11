@@ -96,7 +96,7 @@
           <td class="num"><b th:text="${m.total}">0</b></td>
           <td th:text="${m.note ?: '—'}">—</td>
           <td th:if="${admin}">
-            <form method="post" th:action="@{/meals/{id}/delete(id=${m.id})}">
+            <form method="post" th:action="@{/meals/{id}/delete(id=${m.id}, month=${month})}">
       <input type="hidden" name="_csrf" th:value="${csrfToken}">
               <button class="btn danger small" type="submit">Delete</button>
             </form>

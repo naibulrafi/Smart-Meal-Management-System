@@ -75,7 +75,7 @@
      ============================================================ -->
 <form th:fragment="monthFilter(action)" class="month-filter" method="get" th:action="@{${action}}">
   <label class="sr-only" for="month">Month</label>
-  <input id="month" type="month" name="month" th:value="${month}">
+  <input id="month" type="month" name="month" th:value="${month}" onchange="this.form.submit()">
   <button type="submit" class="btn light">View month</button>
 </form>
 
@@ -100,7 +100,7 @@
   <div class="heading-actions">
     <form class="month-filter" method="get" th:if="${actionUrl != null}" th:action="@{${actionUrl}}">
       <label class="sr-only" for="month">Month</label>
-      <input id="month" type="month" name="month" th:value="${month}">
+      <input id="month" type="month" name="month" th:value="${month}" onchange="this.form.submit()">
       <button type="submit" class="btn light">View month</button>
     </form>
   </div>

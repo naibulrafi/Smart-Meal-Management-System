@@ -391,7 +391,8 @@ public class WebController {
     }
 
     @PostMapping("/meals/{id}/delete")
-    public String deleteMeal(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+    public String deleteMeal(@PathVariable Long id, @RequestParam(required = false) String month,
+            HttpSession session, RedirectAttributes flash) {
         if (!adminOnly(session)) {
             return "redirect:/dashboard";
         }
@@ -401,7 +402,7 @@ public class WebController {
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
         }
-        return "redirect:/meals";
+        return "redirect:/meals?month=" + normalizeMonth(month);
     }
 
     // ==================================================================
@@ -443,6 +444,22 @@ public class WebController {
         return "redirect:/deposits";
     }
 
+    /** Admin-only: remove a wrongly entered deposit. */
+    @PostMapping("/deposits/{id}/delete")
+    public String deleteDeposit(@PathVariable Long id, @RequestParam(required = false) String month,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.deleteTransaction(id);
+            flash.addFlashAttribute("success", "Deposit entry deleted.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/deposits?month=" + normalizeMonth(month);
+    }
+
     // ==================================================================
     // Expenses
     // ==================================================================
@@ -477,6 +494,22 @@ public class WebController {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/expenses";
+    }
+
+    /** Admin-only: remove a wrongly entered bazar/other expense. */
+    @PostMapping("/expenses/{id}/delete")
+    public String deleteExpense(@PathVariable Long id, @RequestParam(required = false) String month,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.deleteTransaction(id);
+            flash.addFlashAttribute("success", "Expense entry deleted.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/expenses?month=" + normalizeMonth(month);
     }
 
     // ==================================================================
