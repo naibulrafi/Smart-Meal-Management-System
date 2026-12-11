@@ -51,6 +51,20 @@ public class SuperAdminService {
                 .toList();
     }
 
+    /** Platform overview numbers for the super admin dashboard. */
+    public record PlatformStats(long totalManagers, long activeSubscriptions,
+            long expiredSubscriptions, long deactivatedManagers) {
+    }
+
+    @Transactional(readOnly = true)
+    public PlatformStats platformStats() {
+        var rows = managers();
+        return new PlatformStats(rows.size(),
+                rows.stream().filter(r -> r.status().equals("Active")).count(),
+                rows.stream().filter(r -> r.status().equals("Expired")).count(),
+                rows.stream().filter(r -> r.status().equals("Deactivated")).count());
+    }
+
     private String statusOf(UserEntity manager) {
         if (!manager.isActive()) {
             return "Deactivated";

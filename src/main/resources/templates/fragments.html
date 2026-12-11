@@ -26,8 +26,17 @@
     </a>
 
     <nav class="main-nav" aria-label="Main navigation">
-      <!-- Admin links -->
-      <th:block th:if="${session.adminLevel}">
+      <!-- Super admin links: platform control only, no mess pages -->
+      <th:block th:if="${session.superAdmin}">
+        <a th:href="@{/admin/dashboard}" th:classappend="${activePage == 'dashboard'} ? 'active'">Dashboard</a>
+        <a th:href="@{/admin/registrations}"
+           th:classappend="${activePage == 'registrations'} ? 'active'">Manager Requests</a>
+        <a th:href="@{/admin/managers}"
+           th:classappend="${activePage == 'managers'} ? 'active'">Managers</a>
+        <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
+      </th:block>
+      <!-- Manager links: their own mess -->
+      <th:block th:if="${session.adminLevel and !session.superAdmin}">
         <a th:href="@{/admin/dashboard}" th:classappend="${activePage == 'dashboard'} ? 'active'">Dashboard</a>
         <a th:href="@{/members}" th:classappend="${activePage == 'members'} ? 'active'">Members</a>
         <a th:href="@{/meals}" th:classappend="${activePage == 'meals'} ? 'active'">Meals</a>
@@ -36,10 +45,6 @@
         <a th:href="@{/balances}" th:classappend="${activePage == 'balances'} ? 'active'">Balances</a>
         <a th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? 'active'">Reports</a>
         <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
-        <a th:if="${session.superAdmin}" th:href="@{/admin/registrations}"
-           th:classappend="${activePage == 'registrations'} ? 'active'">Manager Requests</a>
-        <a th:if="${session.superAdmin}" th:href="@{/admin/managers}"
-           th:classappend="${activePage == 'managers'} ? 'active'">Managers</a>
       </th:block>
       <!-- Member links -->
       <th:block th:unless="${session.adminLevel}">

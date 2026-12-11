@@ -130,12 +130,17 @@ class WebControllerTest {
         void adminSeesAdminDashboard() throws Exception {
                 Cookie[] session = loginAs("admin", "admin123");
 
-                mvc.perform(get("/dashboard").cookie(session))
+                // super admin lands on the platform overview, not a mess dashboard
+                String page = mvc.perform(get("/dashboard").cookie(session))
                                 .andExpect(status().isOk())
-                                .andExpect(view().name("admin/dashboard"))
-                                .andExpect(model().attributeExists("report", "members", "todayMeals"))
+                                .andExpect(view().name("admin/platform-dashboard"))
+                                .andExpect(model().attributeExists("stats", "pendingRequests"))
                                 .andExpect(content().string(containsString("Super Admin Dashboard")))
-                                .andExpect(content().string(containsString("Member balances")));
+                                .andExpect(content().string(containsString("Total managers")))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(page.contains(">Members<"),
+                        "super admin menu must not contain mess pages");
+                org.junit.jupiter.api.Assertions.assertTrue(page.contains("Manager Requests"));
         }
 
         @Test

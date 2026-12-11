@@ -322,6 +322,10 @@ public class WebController {
         if (!SessionUser.isLoggedIn(session)) {
             return "redirect:/login";
         }
+        if (SessionUser.isSuperAdmin(session)) {
+            loadPlatformDashboard(session, model);
+            return "admin/platform-dashboard";
+        }
         if (SessionUser.isAdmin(session)) {
             loadAdminDashboard(month, session, model);
             return "admin/dashboard";
@@ -339,8 +343,22 @@ public class WebController {
         if (!adminOnly(session)) {
             return "redirect:/dashboard";
         }
+        if (SessionUser.isSuperAdmin(session)) {
+            loadPlatformDashboard(session, model);
+            return "admin/platform-dashboard";
+        }
         loadAdminDashboard(month, session, model);
         return "admin/dashboard";
+    }
+
+    /** Super admin home: platform overview, no mess accounts. */
+    private void loadPlatformDashboard(HttpSession session, Model model) {
+        model.addAttribute("activePage", "dashboard");
+        model.addAttribute("stats", superAdmin.platformStats());
+        model.addAttribute("pendingRequests", registrations.pendingCount());
+        model.addAttribute("recentManagers", superAdmin.managers().stream()
+                .sorted((a, b) -> b.approvedAt().compareTo(a.approvedAt()))
+                .limit(5).toList());
     }
 
     private void loadAdminDashboard(String month, HttpSession session, Model model) {
