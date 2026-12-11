@@ -1,0 +1,27 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Local tools we downloaded (Maven itself is ~10 MB of binaries)
+.tools/
+
+# IDE
+.idea/
+.vscode/settings.json
+*.iml
+
+# Runtime data produced by the app
+data/
+logs/
+*.log
+*.ser
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Vercel and local secrets
+.vercel/
+.env
+.env.*
+!.env.example
