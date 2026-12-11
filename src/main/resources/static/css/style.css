@@ -41,6 +41,22 @@ body {
   line-height: 1.55;
 }
 
+/* Faded logo watermark behind every signed-in page */
+body:not(.login-page)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url("/img/logo-icon.png") center 58% / min(72vmin, 580px) no-repeat;
+  opacity: .07;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+}
+
 h1, h2, h3, p, dl, dd, dt, ul {
   margin: 0;
 }
@@ -268,7 +284,7 @@ p.muted {
 }
 
 .stat-card {
-  background: var(--white);
+  background: rgba(255, 255, 255, .9);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px 22px;
@@ -318,7 +334,7 @@ p.muted {
 
 /* ---------- panels ---------- */
 .panel {
-  background: var(--white);
+  background: rgba(255, 255, 255, .9);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 22px;
