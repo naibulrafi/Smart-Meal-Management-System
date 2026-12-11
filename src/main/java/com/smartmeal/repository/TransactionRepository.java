@@ -20,6 +20,8 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
         void deleteByMemberId(Long memberId);
 
+        void deleteByMessOwnerId(Long messOwnerId);
+
         /** Legacy rows that still need a mess assigned (startup backfill). */
         List<TransactionEntity> findByMessOwnerIdIsNull();
 

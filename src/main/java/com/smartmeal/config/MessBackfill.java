@@ -56,6 +56,17 @@ public class MessBackfill {
                 transactions.save(tx);
                 fixed++;
             }
+            for (UserEntity manager : users.findByRoleOrderByCreatedAtAsc(UserRole.MANAGER)) {
+                if (manager.getId().equals(manager.getMessOwnerId())
+                        && manager.getSubscriptionEndsAt() == null) {
+                    java.time.LocalDate approved = manager.getCreatedAt() == null
+                            ? java.time.LocalDate.now()
+                            : manager.getCreatedAt().toLocalDate();
+                    manager.setSubscriptionEndsAt(approved.plusMonths(1));
+                    users.save(manager);
+                    fixed++;
+                }
+            }
             if (fixed > 0) {
                 System.out.println("[MessBackfill] assigned " + fixed
                         + " legacy row(s) to the super admin's mess");

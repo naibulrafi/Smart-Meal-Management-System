@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Managers')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SUPER ADMIN PANEL</p>
+      <h1>Managers</h1>
+      <p class="muted">Everyone who took the Meal Manager system, with subscription control.</p>
+    </div>
+  </div>
+
+  <section class="stats">
+    <div class="stat-card accent">
+      <span class="stat-label">Total managers</span>
+      <strong class="stat-value" th:text="${totalManagers}">0</strong>
+      <small class="stat-hint">Approved meal managers</small>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>All managers</h2>
+        <p class="muted">Expired subscriptions lock the manager's whole mess automatically.</p></div>
+    </div>
+
+    <p class="muted" th:if="${#lists.isEmpty(managers)}">No managers yet. Approved registrations will appear here.</p>
+
+    <div class="table-wrap" th:unless="${#lists.isEmpty(managers)}">
+      <table>
+        <thead>
+          <tr>
+            <th>Manager</th>
+            <th>Username</th>
+            <th>Mobile</th>
+            <th>Mess name</th>
+            <th>Members</th>
+            <th>Approved</th>
+            <th>Subscription ends</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="m : ${managers}">
+            <td th:text="${m.fullName}">Name</td>
+            <td th:text="${m.username}">username</td>
+            <td th:text="${m.phone != null ? m.phone : '—'}">01</td>
+            <td th:text="${m.messName != null ? m.messName : '—'}">Mess</td>
+            <td th:text="${m.memberCount}">0</td>
+            <td th:text="${#temporals.format(m.approvedAt, 'dd MMM yyyy')}">—</td>
+            <td th:text="${m.subscriptionEndsAt != null ? #temporals.format(m.subscriptionEndsAt, 'dd MMM yyyy') : '—'}">—</td>
+            <td><strong th:text="${m.status}">Active</strong></td>
+            <td>
+              <form method="post" th:action="@{/admin/managers/{id}/extend(id=${m.id})}" style="display:inline">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn primary small" type="submit">Extend +1 month</button>
+              </form>
+              <form method="post" th:if="${m.status != 'Deactivated'}"
+                    th:action="@{/admin/managers/{id}/deactivate(id=${m.id})}" style="display:inline">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn light small" type="submit">Deactivate</button>
+              </form>
+              <form method="post" th:if="${m.status == 'Deactivated'}"
+                    th:action="@{/admin/managers/{id}/reactivate(id=${m.id})}" style="display:inline">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn light small" type="submit">Reactivate</button>
+              </form>
+              <form method="post" th:action="@{/admin/managers/{id}/remove(id=${m.id})}" style="display:inline"
+                    onsubmit="return confirm('Remove this manager and ALL their mess data permanently?')">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn danger small" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

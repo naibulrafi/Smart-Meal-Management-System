@@ -26,4 +26,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     /** Legacy rows that still need a mess assigned (startup backfill). */
     List<UserEntity> findByMessOwnerIdIsNull();
+
+    List<UserEntity> findByRoleOrderByCreatedAtAsc(UserRole role);
+
+    long countByMessOwnerId(Long messOwnerId);
+
+    void deleteByMessOwnerId(Long messOwnerId);
 }

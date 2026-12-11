@@ -2,6 +2,7 @@ package com.smartmeal.entity;
 
 import jakarta.persistence.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -54,6 +55,13 @@ public class UserEntity {
      * backfill assigns them to the super admin's mess.
      */
     private Long messOwnerId;
+
+    /**
+     * Subscription end date for a mess-owning manager (null for the super
+     * admin, co-managers and members). After this date the whole mess is
+     * locked out until the super admin extends the subscription.
+     */
+    private LocalDate subscriptionEndsAt;
 
     private boolean active = true;
 
@@ -137,6 +145,14 @@ public class UserEntity {
 
     public void setMessOwnerId(Long messOwnerId) {
         this.messOwnerId = messOwnerId;
+    }
+
+    public LocalDate getSubscriptionEndsAt() {
+        return subscriptionEndsAt;
+    }
+
+    public void setSubscriptionEndsAt(LocalDate subscriptionEndsAt) {
+        this.subscriptionEndsAt = subscriptionEndsAt;
     }
 
     public boolean isActive() {

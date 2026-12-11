@@ -10,6 +10,7 @@ import com.smartmeal.service.MealAccountService;
 import com.smartmeal.service.PdfReportService;
 import com.smartmeal.service.MonthSupport;
 import com.smartmeal.service.RegistrationService;
+import com.smartmeal.service.SuperAdminService;
 import com.smartmeal.service.ReportService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,14 +57,17 @@ public class WebController {
     private final ReportService reports;
     private final PdfReportService pdfReports;
     private final RegistrationService registrations;
+    private final SuperAdminService superAdmin;
 
     public WebController(AuthService auth, MealAccountService meals, ReportService reports,
-            PdfReportService pdfReports, RegistrationService registrations) {
+            PdfReportService pdfReports, RegistrationService registrations,
+            SuperAdminService superAdmin) {
         this.auth = auth;
         this.meals = meals;
         this.reports = reports;
         this.pdfReports = pdfReports;
         this.registrations = registrations;
+        this.superAdmin = superAdmin;
     }
 
     // ==================================================================
@@ -178,6 +182,80 @@ public class WebController {
             flash.addFlashAttribute("error", ex.getMessage());
         }
         return "redirect:/admin/registrations";
+    }
+
+    // ==================================================================
+    // Super admin: managers and subscriptions
+    // ==================================================================
+
+    @GetMapping("/admin/managers")
+    public String managers(HttpSession session, Model model) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        var managers = superAdmin.managers();
+        model.addAttribute("activePage", "managers");
+        model.addAttribute("managers", managers);
+        model.addAttribute("totalManagers", managers.size());
+        return "admin/managers";
+    }
+
+    @PostMapping("/admin/managers/{id}/extend")
+    public String extendManager(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            superAdmin.extendSubscription(id);
+            flash.addFlashAttribute("success", "Subscription extended by 1 month.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/managers";
+    }
+
+    @PostMapping("/admin/managers/{id}/deactivate")
+    public String deactivateManager(@PathVariable Long id, HttpSession session,
+            RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            superAdmin.deactivateManager(id);
+            flash.addFlashAttribute("success", "Manager deactivated. Their data is preserved.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/managers";
+    }
+
+    @PostMapping("/admin/managers/{id}/reactivate")
+    public String reactivateManager(@PathVariable Long id, HttpSession session,
+            RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            superAdmin.reactivateManager(id);
+            flash.addFlashAttribute("success", "Manager reactivated.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/managers";
+    }
+
+    @PostMapping("/admin/managers/{id}/remove")
+    public String removeManager(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            superAdmin.removeManager(id);
+            flash.addFlashAttribute("success", "Manager and their mess data removed permanently.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/managers";
     }
 
     // ==================================================================

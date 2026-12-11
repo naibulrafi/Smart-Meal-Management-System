@@ -91,6 +91,7 @@ public class RegistrationService {
         manager.setRole(UserRole.MANAGER);
         manager.setMessName(request.getMessName());
         manager.setActive(true);
+        manager.setSubscriptionEndsAt(java.time.LocalDate.now().plusMonths(1));
         manager = users.save(manager);
         // owner of their own brand-new mess: every query scopes to this id
         manager.setMessOwnerId(manager.getId());

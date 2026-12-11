@@ -38,6 +38,8 @@
         <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
         <a th:if="${session.superAdmin}" th:href="@{/admin/registrations}"
            th:classappend="${activePage == 'registrations'} ? 'active'">Manager Requests</a>
+        <a th:if="${session.superAdmin}" th:href="@{/admin/managers}"
+           th:classappend="${activePage == 'managers'} ? 'active'">Managers</a>
       </th:block>
       <!-- Member links -->
       <th:block th:unless="${session.adminLevel}">

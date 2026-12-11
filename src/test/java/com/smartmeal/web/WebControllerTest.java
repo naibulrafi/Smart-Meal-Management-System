@@ -914,4 +914,62 @@ class WebControllerTest {
                                 .andExpect(redirectedUrl("/login"))
                                 .andExpect(flash().attributeExists("error"));
         }
+
+        @Test
+        void subscriptionExpiryDeactivateExtendAndRemove() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "submanager", "Sub Manager");
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+
+                // managers page lists the new manager with an Active subscription
+                String page = mvc.perform(get("/admin/managers").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Sub Manager")))
+                                .andExpect(content().string(containsString("Active")))
+                                .andReturn().getResponse().getContentAsString();
+                String marker = "/admin/managers/";
+                int at = page.indexOf(marker);
+                int end = at + marker.length();
+                while (end < page.length() && Character.isDigit(page.charAt(end))) {
+                        end++;
+                }
+                long managerId = Long.parseLong(page.substring(at + marker.length(), end));
+
+                Cookie[] manager = loginAs("submanager", "manager-pass-1");
+                mvc.perform(get("/dashboard").cookie(manager)).andExpect(status().isOk());
+
+                // deactivate: manager can no longer sign in, data preserved
+                mvc.perform(post("/admin/managers/" + managerId + "/deactivate").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(post("/login")
+                                .param("username", "submanager")
+                                .param("password", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("error"));
+
+                // extend reactivates and adds a month
+                mvc.perform(post("/admin/managers/" + managerId + "/extend").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+                loginAs("submanager", "manager-pass-1");
+
+                // remove: account is gone for good
+                mvc.perform(post("/admin/managers/" + managerId + "/remove").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+                mvc.perform(post("/login")
+                                .param("username", "submanager")
+                                .param("password", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("error"));
+                String after = mvc.perform(get("/admin/managers").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(after.contains("submanager"),
+                        "removed manager must disappear from the list");
+
+                // only the super admin can open the managers page
+                Cookie[] member = loginAs("rafi", "member123");
+                mvc.perform(get("/admin/managers").cookie(member))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/dashboard"));
+        }
 }

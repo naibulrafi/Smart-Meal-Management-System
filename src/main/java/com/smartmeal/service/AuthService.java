@@ -75,6 +75,14 @@ public class AuthService {
         if (!entity.isActive()) {
             throw new IllegalArgumentException("This account is deactivated. Contact the mess admin.");
         }
+        if (subscriptionExpired(entity)) {
+            throw new IllegalArgumentException(
+                    "Your subscription has expired. Please contact the admin to renew.");
+        }
+        if (messDeactivated(entity)) {
+            throw new IllegalArgumentException(
+                    "This mess is deactivated. Please contact the admin.");
+        }
         if (!PasswordHasher.matches(rawPassword, entity.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid username or password");
         }
@@ -107,6 +115,30 @@ public class AuthService {
                 messOwnerId,
                 entity.getRole() == UserRole.ADMIN,
                 messName);
+    }
+
+    /**
+     * True when the mess this account belongs to is owned by a manager whose
+     * subscription has run out. The super admin's own mess never expires.
+     */
+    private boolean subscriptionExpired(UserEntity entity) {
+        UserEntity owner = entity;
+        if (entity.getMessOwnerId() != null && !entity.getMessOwnerId().equals(entity.getId())) {
+            owner = userRepository.findById(entity.getMessOwnerId()).orElse(entity);
+        }
+        return owner.getRole() == UserRole.MANAGER
+                && owner.getSubscriptionEndsAt() != null
+                && java.time.LocalDate.now().isAfter(owner.getSubscriptionEndsAt());
+    }
+
+    /** True when the mess owner (manager) was deactivated by the super admin. */
+    private boolean messDeactivated(UserEntity entity) {
+        if (entity.getMessOwnerId() == null || entity.getMessOwnerId().equals(entity.getId())) {
+            return false;
+        }
+        return userRepository.findById(entity.getMessOwnerId())
+                .map(owner -> owner.getRole() == UserRole.MANAGER && !owner.isActive())
+                .orElse(false);
     }
 
     /** Kept to show how the checked exception would be handled explicitly. */
