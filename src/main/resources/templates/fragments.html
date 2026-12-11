@@ -35,6 +35,7 @@
         <a th:href="@{/expenses}" th:classappend="${activePage == 'expenses'} ? 'active'">Expenses</a>
         <a th:href="@{/balances}" th:classappend="${activePage == 'balances'} ? 'active'">Balances</a>
         <a th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? 'active'">Reports</a>
+        <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
       </th:block>
       <!-- Member links -->
       <th:block th:unless="${session.adminLevel}">
@@ -44,6 +45,7 @@
         <a th:href="@{/deposits}" th:classappend="${activePage == 'deposits'} ? 'active'">My Deposits</a>
         <a th:href="@{/expenses}" th:classappend="${activePage == 'expenses'} ? 'active'">Mess Expenses</a>
         <a th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? 'active'">Reports</a>
+        <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
       </th:block>
     </nav>
 

@@ -49,6 +49,32 @@
     </form>
   </section>
 
+  <!-- Reset a member password -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Reset a member password</h2><p class="muted">Set a new password for a member who forgot theirs.</p></div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/members/reset-password}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="resetMember">Member</label>
+        <select id="resetMember" name="memberId" required>
+          <option value="">Select a member</option>
+          <option th:each="m : ${members}" th:if="${m.role != 'ADMIN'}"
+                  th:value="${m.id}" th:text="${m.fullName + ' (' + m.username + ')'}">Member</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="resetNewPassword">New password</label>
+        <input id="resetNewPassword" name="newPassword" type="password" minlength="12"
+               placeholder="At least 12 characters" required autocomplete="new-password">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Reset password</button>
+      </div>
+    </form>
+  </section>
+
   <!-- Directory -->
   <section class="panel">
     <div class="panel-heading">

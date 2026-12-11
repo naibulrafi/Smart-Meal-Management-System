@@ -173,6 +173,35 @@ public class AuthService {
         return toResponse(userRepository.save(entity), java.time.YearMonth.now());
     }
 
+    /** Changes the signed-in user's own password after verifying the current one. */
+    public void changePassword(Long userId, String currentPassword, String newPassword) {
+        UserEntity entity = requireEntity(userId);
+        if (!PasswordHasher.matches(currentPassword, entity.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+        validatePassword(newPassword);
+        if (PasswordHasher.matches(newPassword, entity.getPasswordHash())) {
+            throw new IllegalArgumentException("New password must be different from the current password");
+        }
+        entity.setPasswordHash(PasswordHasher.hash(newPassword));
+        userRepository.save(entity);
+    }
+
+    /** Admin reset: sets a member's password without knowing the old one. */
+    public void resetPassword(Long userId, String newPassword) {
+        UserEntity entity = requireEntity(userId);
+        validatePassword(newPassword);
+        entity.setPasswordHash(PasswordHasher.hash(newPassword));
+        userRepository.save(entity);
+    }
+
+    private static void validatePassword(String password) {
+        if (password == null || password.isBlank() || password.length() < 12 || password.length() > 72
+                || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password must be 12 to 72 characters");
+        }
+    }
+
     /** Soft delete: sets active = false (history of the member is preserved). */
     public void deactivateMember(Long id) {
         UserEntity entity = requireEntity(id);

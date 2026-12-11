@@ -95,6 +95,57 @@ public class WebController {
     }
 
     // ==================================================================
+    // Password change (own account) + admin reset
+    // ==================================================================
+
+    @GetMapping("/change-password")
+    public String changePasswordPage(HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        model.addAttribute("activePage", "password");
+        return "change-password";
+    }
+
+    @PostMapping("/change-password")
+    public String changePassword(@RequestParam String currentPassword,
+            @RequestParam String newPassword, @RequestParam String confirmPassword,
+            HttpSession session, RedirectAttributes flash) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        try {
+            if (!newPassword.equals(confirmPassword)) {
+                throw new IllegalArgumentException("New password and confirmation do not match");
+            }
+            auth.changePassword(SessionUser.id(session), currentPassword, newPassword);
+            flash.addFlashAttribute("success",
+                    "Password changed successfully. Use the new password next time you sign in.");
+            return "redirect:/dashboard";
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/change-password";
+        }
+    }
+
+    /** Admin-only: reset a member's password (e.g. they forgot it). */
+    @PostMapping("/members/reset-password")
+    public String resetMemberPassword(@RequestParam Long memberId, @RequestParam String newPassword,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            auth.resetPassword(memberId, newPassword);
+            flash.addFlashAttribute("success",
+                    "Password reset. Share the new password with the member securely.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/members";
+    }
+
+    // ==================================================================
     // Dashboard - role dispatch
     // ==================================================================
 

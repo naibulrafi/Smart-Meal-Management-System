@@ -544,4 +544,101 @@ class WebControllerTest {
                 assertFalse(body.contains("\"type\"") || body.contains("\"status\""),
                                 "a page request must not get the JSON error body: " + body);
         }
+
+        // ------------------------------------------------------------------
+        // password change + admin reset
+        // ------------------------------------------------------------------
+
+        @Test
+        void memberCanChangeOwnPassword() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(post("/members").cookie(admin)
+                                .param("username", "pwuser1")
+                                .param("password", "first-password-1")
+                                .param("fullName", "Password User One")
+                                .param("role", "MEMBER"))
+                                .andExpect(redirectedUrl("/members"));
+
+                Cookie[] member = loginAs("pwuser1", "first-password-1");
+                mvc.perform(get("/change-password").cookie(member))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("change-password"));
+
+                mvc.perform(post("/change-password").cookie(member)
+                                .param("currentPassword", "first-password-1")
+                                .param("newPassword", "second-password-2")
+                                .param("confirmPassword", "second-password-2"))
+                                .andExpect(redirectedUrl("/dashboard"))
+                                .andExpect(flash().attributeExists("success"));
+
+                // old password no longer works, new one does
+                mvc.perform(post("/login")
+                                .param("username", "pwuser1")
+                                .param("password", "first-password-1"))
+                                .andExpect(redirectedUrl("/login"));
+                loginAs("pwuser1", "second-password-2");
+        }
+
+        @Test
+        void changePasswordRejectsWrongCurrentPassword() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(post("/members").cookie(admin)
+                                .param("username", "pwuser2")
+                                .param("password", "first-password-1")
+                                .param("fullName", "Password User Two")
+                                .param("role", "MEMBER"))
+                                .andExpect(redirectedUrl("/members"));
+
+                Cookie[] member = loginAs("pwuser2", "first-password-1");
+                mvc.perform(post("/change-password").cookie(member)
+                                .param("currentPassword", "not-the-password")
+                                .param("newPassword", "second-password-2")
+                                .param("confirmPassword", "second-password-2"))
+                                .andExpect(redirectedUrl("/change-password"))
+                                .andExpect(flash().attributeExists("error"));
+
+                // password is unchanged
+                loginAs("pwuser2", "first-password-1");
+        }
+
+        @Test
+        void adminCanResetMemberPassword() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(post("/members").cookie(admin)
+                                .param("username", "pwuser3")
+                                .param("password", "first-password-1")
+                                .param("fullName", "Password User Three")
+                                .param("role", "MEMBER"))
+                                .andExpect(redirectedUrl("/members"));
+                long memberId = userIdOf(admin, "pwuser3");
+
+                mvc.perform(post("/members/reset-password").cookie(admin)
+                                .param("memberId", String.valueOf(memberId))
+                                .param("newPassword", "reset-password-9"))
+                                .andExpect(redirectedUrl("/members"))
+                                .andExpect(flash().attributeExists("success"));
+
+                loginAs("pwuser3", "reset-password-9");
+        }
+
+        @Test
+        void memberCannotResetPasswords() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(post("/members").cookie(admin)
+                                .param("username", "pwuser4")
+                                .param("password", "first-password-1")
+                                .param("fullName", "Password User Four")
+                                .param("role", "MEMBER"))
+                                .andExpect(redirectedUrl("/members"));
+                long memberId = userIdOf(admin, "pwuser4");
+
+                Cookie[] member = loginAs("pwuser4", "first-password-1");
+                mvc.perform(post("/members/reset-password").cookie(member)
+                                .param("memberId", String.valueOf(memberId))
+                                .param("newPassword", "hacked-password-9"))
+                                .andExpect(redirectedUrl("/dashboard"));
+
+                // password is unchanged
+                loginAs("pwuser4", "first-password-1");
+        }
 }
