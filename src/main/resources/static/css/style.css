@@ -1196,3 +1196,33 @@ input[type="date"] {
     break-inside: avoid;
   }
 }
+
+/* Centered confirmation modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 35, 31, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+.modal-overlay[hidden] { display: none; }
+.modal-box {
+  background: #fff;
+  border-radius: 16px;
+  padding: 28px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+}
+.modal-box h2 { margin: 0 0 10px; }
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 24px;
+}
+.modal-actions .btn { min-width: 120px; }

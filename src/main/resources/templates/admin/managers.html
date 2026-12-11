@@ -87,11 +87,9 @@
                 <input type="hidden" name="_csrf" th:value="${csrfToken}">
                 <button class="btn light small" type="submit">Reactivate</button>
               </form>
-              <form method="post" th:action="@{/admin/managers/{id}/remove(id=${m.id})}" style="display:inline"
-                    onsubmit="return confirm('Remove this manager and ALL their mess data permanently?')">
-                <input type="hidden" name="_csrf" th:value="${csrfToken}">
-                <button class="btn danger small" type="submit">Remove</button>
-              </form>
+              <button class="btn danger small" type="button"
+                      th:attr="data-remove-url=@{/admin/managers/{id}/remove(id=${m.id})},data-manager-name=${m.fullName}"
+                      onclick="openRemoveModal(this)">Remove</button>
             </td>
           </tr>
         </tbody>
@@ -125,5 +123,34 @@
   </section>
 </main>
 
+<div id="removeModal" class="modal-overlay" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="removeModalTitle">
+    <h2 id="removeModalTitle">Remove this manager?</h2>
+    <p class="muted"><strong id="removeManagerName"></strong> and ALL their mess data will be deleted permanently.</p>
+    <div class="modal-actions">
+      <button class="btn light" type="button" onclick="closeRemoveModal()">Cancel</button>
+      <form id="removeForm" method="post" action="#">
+        <input type="hidden" name="_csrf" th:value="${csrfToken}">
+        <button class="btn danger" type="submit">Remove</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  function openRemoveModal(button) {
+    document.getElementById('removeForm').action = button.getAttribute('data-remove-url');
+    document.getElementById('removeManagerName').textContent = button.getAttribute('data-manager-name');
+    document.getElementById('removeModal').hidden = false;
+  }
+  function closeRemoveModal() {
+    document.getElementById('removeModal').hidden = true;
+  }
+  document.getElementById('removeModal').addEventListener('click', function (event) {
+    if (event.target === this) { closeRemoveModal(); }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { closeRemoveModal(); }
+  });
+</script>
 </body>
 </html>
