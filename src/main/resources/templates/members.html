@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Members')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('PEOPLE', 'Members', 'Manage mess members and their monthly balances.', '/members')}"></div>
+
+  <!-- Add a member -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Add a member</h2><p class="muted">Create a new member or manager account.</p></div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/members}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="fullName">Full name</label>
+        <input id="fullName" name="fullName" required placeholder="Member name">
+      </div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" required minlength="3" maxlength="30" placeholder="Unique username">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" minlength="12" placeholder="At least 12 characters" required>
+      </div>
+      <div class="field">
+        <label for="role">Role</label>
+        <select id="role" name="role">
+          <option value="MEMBER">Member</option>
+          <option value="MANAGER">Manager</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input id="phone" name="phone" placeholder="Phone number">
+      </div>
+      <div class="field">
+        <label for="roomNo">Room</label>
+        <input id="roomNo" name="roomNo" placeholder="e.g. A-102">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Add member</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Directory -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Member directory</h2><p class="muted">Balances for the selected month.</p></div>
+      <span class="pill" th:text="${#lists.size(members) + ' accounts'}">0</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+        <tr>
+          <th>Member</th><th>Username</th><th>Role</th><th>Room</th>
+          <th class="num">Meals</th><th class="num">Deposit</th><th class="num">Meal cost</th><th class="num">Due</th>
+          <th>Status</th><th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${members}">
+          <td><b th:text="${m.fullName}">Name</b></td>
+          <td th:text="${m.username}">username</td>
+          <td><span class="status" th:text="${m.role}">MEMBER</span></td>
+          <td th:text="${m.roomNo ?: '—'}">—</td>
+          <td class="num" th:text="${m.totalMeals}">0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.totalDeposit, 1, 2)}">৳0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.mealCost, 1, 2)}">৳0</td>
+          <td class="num" th:classappend="${m.due.signum() > 0} ? 'due' : 'settled'"
+              th:text="${'৳ ' + #numbers.formatDecimal(m.due, 1, 2)}">৳0</td>
+          <td><span class="status" th:classappend="${m.active} ? 'in' : 'out'"
+                    th:text="${m.active ? 'Active' : 'Inactive'}">Active</span></td>
+          <td class="actions">
+            <a class="text-link" th:if="${m.role == 'MEMBER' or m.role == 'MANAGER'}"
+               th:href="@{/balance/{id}(id=${m.id}, month=${month})}">Balance</a>
+            <form th:if="${m.active and m.role != 'ADMIN'}" method="post"
+                  th:action="@{/deactivate/{id}(id=${m.id})}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+              <button class="btn danger small" type="submit">Deactivate</button>
+            </form>
+            <form th:if="${!m.active and m.role != 'ADMIN'}" method="post"
+                  th:action="@{/reactivate/{id}(id=${m.id})}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+              <button class="btn small" type="submit">Reactivate</button>
+            </form>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(members)}"><td colspan="10" class="empty">No members found.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Access denied')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="container">
+  <section class="panel state-panel">
+    <p class="eyebrow">403 · ACCESS DENIED</p>
+    <h1>You don't have permission for this page</h1>
+    <p class="muted" th:text="${message != null ? message : 'This area is reserved for the mess administrator.'}">Message</p>
+    <div class="panel-actions">
+      <a class="btn primary" th:href="@{/dashboard}">Back to my dashboard</a>
+    </div>
+  </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Sign in')}"></head>
+<body class="login-page">
+
+<main class="login-wrap">
+  <section class="login-brand">
+    <div class="brand-mark large">SM</div>
+    <p class="eyebrow">SMART MEAL MANAGEMENT</p>
+    <h1>Good meals.<br><span>Better management.</span></h1>
+    <p class="muted-light">
+      One workspace for daily meals, member deposits, bazar expenses and monthly
+      accounts — with exact decimal money maths on the server.
+    </p>
+    <ul class="login-features">
+      <li>Role-based dashboards for admins and members</li>
+      <li>Automatic meal rate: total expense ÷ total meals</li>
+      <li>Individual balance and monthly reports</li>
+    </ul>
+  </section>
+
+  <section class="login-card">
+    <p class="eyebrow">WELCOME BACK</p>
+    <h2>Sign in to your account</h2>
+    <p class="muted">Enter your account details to continue.</p>
+
+    <div class="alert error" th:if="${error}" th:text="${error}">Error</div>
+    <div class="alert success" th:if="${param.logout}" th:text="'You have been signed out successfully.'"></div>
+    <div class="alert" th:if="${param.deactivated}" th:text="'Your account has been deactivated, so you have been signed out.'"></div>
+
+    <form method="post" th:action="@{/login}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="Enter username" required autofocus
+             autocomplete="username">
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Enter password" required
+             autocomplete="current-password">
+
+      <button class="btn primary full" type="submit">Sign in</button>
+    </form>
+
+
+  </section>
+</main>
+
+</body>
+</html>

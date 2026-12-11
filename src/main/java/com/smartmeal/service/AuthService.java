@@ -1,0 +1,273 @@
+package com.smartmeal.service;
+
+import com.smartmeal.dto.LoginResponse;
+import com.smartmeal.dto.MemberRequest;
+import com.smartmeal.dto.UserResponse;
+import com.smartmeal.entity.UserEntity;
+import com.smartmeal.entity.UserRole;
+import com.smartmeal.exception.AuthenticationException;
+import com.smartmeal.exception.DuplicateUserException;
+import com.smartmeal.exception.NotFoundException;
+import com.smartmeal.interfaces.Notifiable;
+import com.smartmeal.model.Admin;
+import com.smartmeal.model.Manager;
+import com.smartmeal.model.Member;
+import com.smartmeal.model.User;
+import com.smartmeal.repository.TransactionRepository;
+import com.smartmeal.repository.UserRepository;
+import com.smartmeal.util.MoneyUtils;
+import com.smartmeal.util.PasswordHasher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Application service for users and authentication (Spring-managed bean).
+ *
+ * <p>
+ * Differences from the in-memory {@code UserService}: this one persists to
+ * the database through {@link UserRepository} and returns DTOs instead of
+ * domain
+ * objects, so the REST layer never leaks internal state.
+ * </p>
+ *
+ * <p>
+ * SYLLABUS ----- Exception handling with Spring: our custom checked
+ * exceptions are caught here and translated into Spring's runtime exceptions,
+ * which {@code GlobalExceptionHandler} turns into clean HTTP responses.
+ * </p>
+ */
+@Service
+@Transactional
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final TransactionRepository transactionRepository;
+    private final DomainMapper mapper;
+    private final MealAccountService mealAccountService;
+
+    public AuthService(UserRepository userRepository,
+            TransactionRepository transactionRepository,
+            DomainMapper mapper,
+            MealAccountService mealAccountService) {
+        this.userRepository = userRepository;
+        this.transactionRepository = transactionRepository;
+        this.mapper = mapper;
+        this.mealAccountService = mealAccountService;
+    }
+
+    // ------------------------------------------------------------------
+    // Login
+    // ------------------------------------------------------------------
+    /**
+     * Verifies credentials and returns the login payload.
+     *
+     * @throws AuthenticationException (checked - translated below) on bad input
+     */
+    @Transactional
+    public LoginResponse login(String username, String rawPassword) {
+        UserEntity entity = userRepository.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid username or password"));
+        if (!entity.isActive()) {
+            throw new IllegalArgumentException("This account is deactivated. Contact the mess admin.");
+        }
+        if (!PasswordHasher.matches(rawPassword, entity.getPasswordHash())) {
+            throw new IllegalArgumentException("Invalid username or password");
+        }
+        if (PasswordHasher.needsUpgrade(entity.getPasswordHash())) {
+            entity.setPasswordHash(PasswordHasher.hash(rawPassword));
+            userRepository.save(entity);
+        }
+        User user = mapper.toDomain(entity);
+        return new LoginResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getFullName(),
+                user.getRoleName(),
+                user.getRole(),
+                user.getDashboardTitle(),
+                user.describePermissions(),
+                user.isAdminLevel());
+    }
+
+    /** Kept to show how the checked exception would be handled explicitly. */
+    @Transactional
+    public User authenticate(String username, String rawPassword) throws AuthenticationException {
+        UserEntity entity = userRepository.findByUsernameIgnoreCase(username).orElse(null);
+        if (entity == null || !PasswordHasher.matches(rawPassword, entity.getPasswordHash())) {
+            throw new AuthenticationException("Invalid username or password");
+        }
+        if (PasswordHasher.needsUpgrade(entity.getPasswordHash())) {
+            entity.setPasswordHash(PasswordHasher.hash(rawPassword));
+            userRepository.save(entity);
+        }
+        return mapper.toDomain(entity);
+    }
+
+    // ------------------------------------------------------------------
+    // Member management (admin)
+    // ------------------------------------------------------------------
+    @Transactional(readOnly = true)
+    public List<UserResponse> listMembers(String month) {
+        java.time.YearMonth ym = MonthSupport.parse(month);
+        List<UserResponse> result = new ArrayList<>();
+        for (UserEntity entity : userRepository.findAllByOrderByRoleAscFullNameAsc()) {
+            result.add(toResponse(entity, ym));
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse getMember(Long id, String month) {
+        return toResponse(requireEntity(id), MonthSupport.parse(month));
+    }
+
+    /** Creates a member or manager account. */
+    public UserResponse createMember(MemberRequest request) {
+        if (userRepository.existsByUsernameIgnoreCase(request.username())) {
+            try {
+                throw new DuplicateUserException(request.username());
+            } catch (DuplicateUserException e) {
+                // translate the custom checked exception into a runtime one
+                throw new IllegalArgumentException(e.getMessage(), e);
+            }
+        }
+        String password = request.password();
+        if (password == null || password.isBlank() || password.length() < 12 || password.length() > 72
+                || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("A password of 12 to 72 characters is required");
+        }
+        UserRole role = "MANAGER".equalsIgnoreCase(request.role()) ? UserRole.MANAGER : UserRole.MEMBER;
+
+        User domain = role == UserRole.MANAGER
+                ? new Manager(request.username(), PasswordHasher.hash(password), request.fullName(),
+                        request.phone(), request.roomNo())
+                : new Member(request.username(), PasswordHasher.hash(password), request.fullName(),
+                        request.phone(), request.roomNo());
+
+        UserEntity saved = userRepository.save(mapper.toEntity(domain));
+        return toResponse(saved, java.time.YearMonth.now());
+    }
+
+    /** Updates name, phone, room, password or active flag. */
+    public UserResponse updateMember(Long id, MemberRequest request) {
+        UserEntity entity = requireEntity(id);
+        if (!entity.getUsername().equalsIgnoreCase(request.username())
+                && userRepository.existsByUsernameIgnoreCase(request.username())) {
+            throw new IllegalArgumentException("Username '" + request.username() + "' is already taken");
+        }
+        entity.setFullName(request.fullName());
+        entity.setPhone(request.phone());
+        entity.setRoomNo(request.roomNo());
+        if (request.password() != null && !request.password().isBlank()) {
+            if (request.password().length() < 12 || request.password().length() > 72
+                    || request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                throw new IllegalArgumentException("Password must be 12 to 72 characters");
+            }
+            entity.setPasswordHash(PasswordHasher.hash(request.password()));
+        }
+        return toResponse(userRepository.save(entity), java.time.YearMonth.now());
+    }
+
+    /** Soft delete: sets active = false (history of the member is preserved). */
+    public void deactivateMember(Long id) {
+        UserEntity entity = requireEntity(id);
+        entity.setActive(false);
+        userRepository.save(entity);
+    }
+
+    /**
+     * Undoes a soft delete: sets active = true again, so the member can sign in.
+     * Meals and transactions were never removed, so nothing else is needed.
+     *
+     * @throws IllegalArgumentException when the account is already active
+     */
+    public void activateMember(Long id) {
+        UserEntity entity = requireEntity(id);
+        if (entity.isActive()) {
+            throw new IllegalArgumentException(
+                    "Account '" + entity.getUsername() + "' is already active");
+        }
+        entity.setActive(true);
+        userRepository.save(entity);
+    }
+
+    /**
+     * Hard delete including all meals and transactions of the member.
+     *
+     * @throws IllegalArgumentException when the user is not a member
+     */
+    public void deleteMember(Long id) {
+        UserEntity entity = requireEntity(id);
+        if (entity.getRole() == UserRole.ADMIN) {
+            throw new IllegalArgumentException("An admin account cannot be deleted");
+        }
+        // MealEntity/TransactionEntity only store the member id (no FK cascade),
+        // so their rows must be removed before the account or they become orphans.
+        mealAccountService.deleteMealsOfMember(id);
+        transactionRepository.deleteByMemberId(id);
+        userRepository.delete(entity);
+    }
+
+    @Transactional(readOnly = true)
+    public User getUserDomain(Long id) {
+        return mapper.toDomain(requireEntity(id));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UserEntity> findByUsername(String username) {
+        return userRepository.findByUsernameIgnoreCase(username);
+    }
+
+    /**
+     * Sends a message to every Notifiable user (interface demo over the DB).
+     *
+     * @return how many users received it
+     */
+    public int broadcast(String message) {
+        int count = 0;
+        for (UserEntity entity : userRepository.findAll()) {
+            User user = mapper.toDomain(entity);
+            if (user instanceof Notifiable notifiable) {
+                notifiable.notify(message);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // ------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------
+    public UserEntity requireEntity(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("No user with id " + id));
+    }
+
+    public UserResponse toResponse(UserEntity entity, java.time.YearMonth month) {
+        User user = mapper.toDomain(entity);
+        if (user instanceof Member member) {
+            int meals = mealAccountService.mealsOfMemberInMonth(member.getId(), month);
+            BigDecimal deposit = transactionRepository
+                    .sumByKindAndMemberBetween(com.smartmeal.entity.TransactionKind.DEPOSIT,
+                            member.getId(), month.atDay(1), month.atEndOfMonth());
+            BigDecimal rate = mealAccountService.currentMealRate(month);
+            BigDecimal cost = rate.multiply(BigDecimal.valueOf(meals));
+            BigDecimal due = cost.subtract(deposit);
+            return new UserResponse(member.getId(), member.getUsername(), member.getFullName(),
+                    member.getPhone(), member.getRoleName(), member.getRoomNo(), null, null,
+                    member.isActive(), MoneyUtils.toMoney(deposit).getAmount(), meals,
+                    MoneyUtils.toMoney(cost).getAmount(), MoneyUtils.toMoney(due).getAmount());
+        }
+        return new UserResponse(user.getId(), user.getUsername(), user.getFullName(), user.getPhone(),
+                user.getRoleName(),
+                null,
+                user instanceof Admin admin ? admin.getMessName() : null,
+                null,
+                true, BigDecimal.ZERO, 0, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+}

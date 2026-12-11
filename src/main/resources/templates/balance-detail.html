@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Balance Statement')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow" th:text="${isAdminView} ? 'MEMBER STATEMENT' : 'MY STATEMENT'">STATEMENT</p>
+      <h1 th:text="${dash.fullName}">Member</h1>
+      <p class="muted" th:text="${'Room ' + (dash.roomNo ?: '—') + ' · For ' + month}">Room · Month</p>
+    </div>
+    <div class="heading-actions">
+      <form class="month-filter" method="get" th:action="@{/balance/{id}(id=${dash.memberId})}">
+        <input type="month" name="month" th:value="${month}" aria-label="Month">
+        <button type="submit" class="btn light">View month</button>
+      </form>
+      <a class="btn ghost" th:href="@{/my-balance(month=${month})}">My balance</a>
+    </div>
+  </div>
+
+  <!-- Statement summary -->
+  <section class="stats">
+    <div class="stat-card">
+      <span class="stat-label">Meals eaten</span>
+      <strong class="stat-value" th:text="${dash.totalMeals}">0</strong>
+      <small class="stat-hint" th:text="${month}">Month</small>
+    </div>
+    <div class="stat-card accent">
+      <span class="stat-label">Meal rate</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(dash.mealRate, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Per meal</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Meal cost</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(dash.mealCost, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Meals × rate</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Deposits</span>
+      <strong class="stat-value positive" th:text="${'৳ ' + #numbers.formatDecimal(dash.totalDeposit, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Paid</small>
+    </div>
+  </section>
+
+  <section class="panel highlight">
+    <h2 th:text="${dash.due.signum() > 0} ? 'Amount due' : 'Credit balance'">Balance</h2>
+    <p class="balance-line">
+      <span class="balance-amount"
+            th:classappend="${dash.due.signum() > 0} ? 'negative' : 'positive'"
+            th:text="${'৳ ' + #numbers.formatDecimal(dash.due.abs(), 1, 2)}">৳0.00</span>
+    </p>
+    <p class="muted" th:text="${dash.due.signum() > 0}
+        ? 'Due = meal cost − deposits. Please settle this amount with the mess manager.'
+        : 'Deposits cover the meal cost; the extra remains as credit.'">Balance explanation</p>
+  </section>
+
+  <div class="content-grid">
+    <!-- Meals in the month -->
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Meal records</h2><p class="muted" th:text="${month}">Month</p></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th class="num">Breakfast</th><th class="num">Lunch</th><th class="num">Dinner</th><th class="num">Total</th></tr></thead>
+          <tbody>
+          <tr th:each="m : ${dash.recentMeals}">
+            <td th:text="${m.date}">Date</td>
+            <td class="num" th:text="${m.breakfast}">0</td>
+            <td class="num" th:text="${m.lunch}">0</td>
+            <td class="num" th:text="${m.dinner}">0</td>
+            <td class="num"><b th:text="${m.total}">0</b></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(dash.recentMeals)}"><td colspan="5" class="empty">No meals recorded this month.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Transactions -->
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Transactions</h2><p class="muted">Deposits and charges</p></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th></tr></thead>
+          <tbody>
+          <tr th:each="t : ${dash.recentTransactions}">
+            <td th:text="${t.date}">Date</td>
+            <td><span class="status" th:classappend="${t.credit} ? 'in' : 'out'" th:text="${t.type}">TYPE</span>
+                <small class="muted" th:text="${t.description}">Description</small></td>
+            <td class="num" th:classappend="${t.credit} ? 'positive' : 'negative'"
+                th:text="${'৳ ' + #numbers.formatDecimal(t.amount, 1, 2)}">৳0</td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(dash.recentTransactions)}"><td colspan="3" class="empty">No transactions yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="panel-actions">
+    <a class="btn light" th:href="@{/reports(month=${month})}">Monthly report</a>
+    <a class="btn ghost" th:if="${isAdminView}" th:href="@{/balances(month=${month})}">← All balances</a>
+  </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

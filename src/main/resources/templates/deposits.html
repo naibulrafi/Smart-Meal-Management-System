@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Deposits')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('MONEY IN', 'Deposit management', 'Member payments received by the mess.', '/deposits')}"></div>
+
+  <section class="stats three">
+    <div class="stat-card">
+      <span class="stat-label">Total deposits</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalDeposit, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint" th:text="${month}">Month</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Deposit records</span>
+      <strong class="stat-value" th:text="${admin ? #lists.size(deposits) : '—'}">0</strong>
+      <small class="stat-hint">Entries this month</small>
+    </div>
+    <div class="stat-card accent">
+      <span class="stat-label">Mess balance</span>
+      <strong class="stat-value"
+              th:classappend="${report.messBalance.signum() < 0} ? 'negative' : 'positive'"
+              th:text="${'৳ ' + #numbers.formatDecimal(report.messBalance, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Deposits − expenses</small>
+    </div>
+  </section>
+
+  <!-- Admin: record a deposit -->
+  <section class="panel" th:if="${admin}">
+    <div class="panel-heading">
+      <div><h2>Record a deposit</h2><p class="muted">Amounts are stored as exact decimals (BigDecimal).</p></div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/deposits}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="memberId">Member</label>
+        <select id="memberId" name="memberId" required>
+          <option value="">Choose member</option>
+          <option th:each="m : ${members}" th:value="${m.id}"
+                  th:text="${m.fullName + ' (' + m.role + ')'}"></option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input id="date" type="date" name="date" th:value="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}" required>
+      </div>
+      <div class="field">
+        <label for="amount">Amount (৳)</label>
+        <input id="amount" type="number" name="amount" min="0.01" step="0.01" placeholder="0.00" required>
+      </div>
+      <div class="field">
+        <label for="paymentMethod">Payment method</label>
+        <select id="paymentMethod" name="paymentMethod">
+          <option value="CASH">Cash</option>
+          <option value="BKASH">bKash</option>
+          <option value="NAGAD">Nagad</option>
+          <option value="BANK">Bank</option>
+        </select>
+      </div>
+      <div class="field wide">
+        <label for="note">Note</label>
+        <input id="note" name="note" placeholder="Optional note">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Save deposit</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Admin: all deposits -->
+  <section class="panel" th:if="${admin}">
+    <div class="panel-heading"><div><h2>Deposit history</h2><p class="muted" th:text="${'For ' + month}">Month</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Member</th><th>Description</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+        <tr th:each="t : ${deposits}">
+          <td th:text="${t.date}">Date</td>
+          <td th:text="${t.memberName ?: '—'}">—</td>
+          <td class="muted" th:text="${t.description}">Description</td>
+          <td class="num positive" th:text="${'+ ৳ ' + #numbers.formatDecimal(t.amount, 1, 2)}">৳0</td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(deposits)}"><td colspan="4" class="empty">No deposits recorded this month.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Member view -->
+  <section class="panel" th:unless="${admin}">
+    <div class="panel-heading"><div><h2>My deposits</h2><p class="muted">Deposits are recorded by the mess admin.</p></div>
+      <a class="text-link" th:href="@{/balance/{id}(id=${session.userId}, month=${month})}">View my statement →</a></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Month</th><th class="num">Total deposits</th></tr></thead>
+        <tbody>
+        <tr><td th:text="${month}">Month</td>
+            <td class="num positive" th:text="${'৳ ' + #numbers.formatDecimal(report.totalDeposit, 1, 2)}">৳0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- ============================================================
+     LAYOUT: page head + open body
+     Usage: <head th:replace="~{fragments :: head('Dashboard')}">
+     ============================================================ -->
+<th:block th:fragment="head(title)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title} + ' · Smart Meal'">Smart Meal</title>
+  <!-- inline SVG favicon: a real icon with no extra request, so no /favicon.ico 404 -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f4e'/%3E%3Ctext x='16' y='22' font-family='Segoe UI,Arial' font-size='14' font-weight='700' fill='%23fff' text-anchor='middle'%3ESM%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+</th:block>
+
+<!-- ============================================================
+     TOP NAVIGATION (role aware)
+     ============================================================ -->
+<header th:fragment="nav" class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" th:href="@{/dashboard}">
+      <span class="brand-mark">SM</span>
+      <span class="brand-text">Smart<span>Meal</span></span>
+    </a>
+
+    <nav class="main-nav" aria-label="Main navigation">
+      <!-- Admin links -->
+      <th:block th:if="${session.adminLevel}">
+        <a th:href="@{/admin/dashboard}" th:classappend="${activePage == 'dashboard'} ? 'active'">Dashboard</a>
+        <a th:href="@{/members}" th:classappend="${activePage == 'members'} ? 'active'">Members</a>
+        <a th:href="@{/meals}" th:classappend="${activePage == 'meals'} ? 'active'">Meals</a>
+        <a th:href="@{/deposits}" th:classappend="${activePage == 'deposits'} ? 'active'">Deposits</a>
+        <a th:href="@{/expenses}" th:classappend="${activePage == 'expenses'} ? 'active'">Expenses</a>
+        <a th:href="@{/balances}" th:classappend="${activePage == 'balances'} ? 'active'">Balances</a>
+        <a th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? 'active'">Reports</a>
+      </th:block>
+      <!-- Member links -->
+      <th:block th:unless="${session.adminLevel}">
+        <a th:href="@{/member/dashboard}" th:classappend="${activePage == 'dashboard'} ? 'active'">My Dashboard</a>
+        <a th:href="@{/my-balance}" th:classappend="${activePage == 'balance'} ? 'active'">My Balance</a>
+        <a th:href="@{/meals}" th:classappend="${activePage == 'meals'} ? 'active'">My Meals</a>
+        <a th:href="@{/deposits}" th:classappend="${activePage == 'deposits'} ? 'active'">My Deposits</a>
+        <a th:href="@{/expenses}" th:classappend="${activePage == 'expenses'} ? 'active'">Mess Expenses</a>
+        <a th:href="@{/reports}" th:classappend="${activePage == 'reports'} ? 'active'">Reports</a>
+      </th:block>
+    </nav>
+
+    <div class="user-menu">
+      <div class="user-id">
+        <span class="user-name" th:text="${session.fullName}">User</span>
+        <span class="role-badge" th:text="${session.roleTag}">ROLE</span>
+      </div>
+      <form method="post" th:action="@{/logout}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+        <button type="submit" class="btn ghost small">Log out</button>
+      </form>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================
+     FLASH MESSAGES
+     ============================================================ -->
+<div th:fragment="alerts" class="alerts">
+  <div class="alert success" th:if="${success}"><span th:text="${success}">Done</span></div>
+  <div class="alert error" th:if="${error}"><span th:text="${error}">Error</span></div>
+</div>
+
+<!-- ============================================================
+     MONTH FILTER FORM
+     ============================================================ -->
+<form th:fragment="monthFilter(action)" class="month-filter" method="get" th:action="@{${action}}">
+  <label class="sr-only" for="month">Month</label>
+  <input id="month" type="month" name="month" th:value="${month}">
+  <button type="submit" class="btn light">View month</button>
+</form>
+
+<!-- ============================================================
+     SUMMARY CARD
+     ============================================================ -->
+<div th:fragment="stat(label, value, hint, tone)" class="stat-card" th:classappend="${tone}">
+  <span class="stat-label" th:text="${label}">Label</span>
+  <strong class="stat-value" th:text="${value}">0</strong>
+  <small class="stat-hint" th:text="${hint}">Hint</small>
+</div>
+
+<!-- ============================================================
+     PAGE HEADING
+     ============================================================ -->
+<div th:fragment="pageHeading(eyebrow, title, subtitle, actionUrl)" class="page-heading">
+  <div>
+    <p class="eyebrow" th:text="${eyebrow}">EYEBROW</p>
+    <h1 th:text="${title}">Title</h1>
+    <p class="muted" th:text="${subtitle}">Subtitle</p>
+  </div>
+  <div class="heading-actions">
+    <form class="month-filter" method="get" th:if="${actionUrl != null}" th:action="@{${actionUrl}}">
+      <label class="sr-only" for="month">Month</label>
+      <input id="month" type="month" name="month" th:value="${month}">
+      <button type="submit" class="btn light">View month</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================
+     FOOTER
+     ============================================================ -->
+<footer th:fragment="footer" class="app-footer">
+  <span>Smart Meal Management System</span>
+  <span class="muted">Java 17 · Spring Boot · Thymeleaf · OOP coursework</span>
+</footer>
+
+</body>
+</html>

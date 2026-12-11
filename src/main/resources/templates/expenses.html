@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Expenses')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('MONEY OUT', 'Expense management', 'Bazar purchases and other mess expenses.', '/expenses')}"></div>
+
+  <section class="stats three">
+    <div class="stat-card">
+      <span class="stat-label">Total expenses</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalExpense, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint" th:text="${month}">Month</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Bazar</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalBazar, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Market purchases</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Other expenses</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalOtherExpense, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Gas, salary, utilities</small>
+    </div>
+  </section>
+
+  <!-- Admin: record an expense -->
+  <section class="panel" th:if="${admin}">
+    <div class="panel-heading">
+      <div><h2>Record an expense</h2><p class="muted">Choose Bazar for market purchases or Other for bills and salary.</p></div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/expenses}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="kind">Expense type</label>
+        <select id="kind" name="kind">
+          <option value="BAZAR">Bazar</option>
+          <option value="OTHER">Other expense</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="date">Date</label>
+        <input id="date" type="date" name="date" th:value="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}" required>
+      </div>
+      <div class="field">
+        <label for="amount">Amount (৳)</label>
+        <input id="amount" type="number" name="amount" min="0.01" step="0.01" placeholder="0.00" required>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <input id="category" name="category" placeholder="Groceries / Gas / Salary">
+      </div>
+      <div class="field">
+        <label for="vendor">Market / Vendor</label>
+        <input id="vendor" name="vendor" placeholder="Where paid">
+      </div>
+      <div class="field">
+        <label for="note">Note</label>
+        <input id="note" name="note" placeholder="Optional note">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Save expense</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Expense list -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Expense history</h2><p class="muted" th:text="${'For ' + month}">Month</p></div>
+      <span class="pill" th:text="${#lists.size(expenses) + ' entries'}">0</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Description</th><th class="num">Amount</th></tr></thead>
+        <tbody>
+        <tr th:each="t : ${expenses}">
+          <td th:text="${t.date}">Date</td>
+          <td><span class="status out" th:text="${t.type}">TYPE</span></td>
+          <td class="muted" th:text="${t.description}">Description</td>
+          <td class="num negative" th:text="${'৳ ' + #numbers.formatDecimal(t.amount, 1, 2)}">৳0</td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(expenses)}"><td colspan="4" class="empty">No expenses recorded this month.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

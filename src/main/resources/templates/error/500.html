@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Something went wrong')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+<main class="container">
+  <section class="panel state-panel">
+    <p class="eyebrow">500 · SERVER ERROR</p>
+    <h1>Something went wrong</h1>
+    <p class="muted">An unexpected error occurred while preparing this page. Please try again.</p>
+    <div class="panel-actions">
+      <a class="btn primary" th:href="@{/dashboard}">Back to dashboard</a>
+    </div>
+  </section>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

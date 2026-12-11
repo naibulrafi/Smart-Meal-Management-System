@@ -1,0 +1,471 @@
+package com.smartmeal.controller;
+
+import com.smartmeal.dto.DashboardResponse;
+import com.smartmeal.dto.ExpenseRequest;
+import com.smartmeal.dto.MealRequest;
+import com.smartmeal.dto.MemberRequest;
+import com.smartmeal.dto.ReportResponse;
+import com.smartmeal.service.AuthService;
+import com.smartmeal.service.MealAccountService;
+import com.smartmeal.service.MonthSupport;
+import com.smartmeal.service.ReportService;
+import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+
+/**
+ * Server-rendered Thymeleaf interface (MVC controller).
+ *
+ * <p>
+ * This class is deliberately thin: it reads the session, validates the role,
+ * calls the <b>existing</b> services ({@link AuthService},
+ * {@link MealAccountService}, {@link ReportService}) and chooses a template.
+ * Every calculation, validation and exception stays in the service layer, so
+ * the web pages and the REST API under {@code /api} share one source of truth.
+ * </p>
+ *
+ * <p>
+ * Roles:
+ * </p>
+ * <ul>
+ * <li><b>ADMIN / MANAGER</b> - admin dashboard, members, meals, deposits,
+ * expenses, reports, any member's balance.</li>
+ * <li><b>MEMBER / STAFF</b> - member dashboard, own balance, read-only
+ * meals/deposits/expense summaries.</li>
+ * </ul>
+ */
+@Controller
+public class WebController {
+
+    private final AuthService auth;
+    private final MealAccountService meals;
+    private final ReportService reports;
+
+    public WebController(AuthService auth, MealAccountService meals, ReportService reports) {
+        this.auth = auth;
+        this.meals = meals;
+        this.reports = reports;
+    }
+
+    // ==================================================================
+    // Authentication
+    // ==================================================================
+
+    @GetMapping("/")
+    public String root(HttpSession session) {
+        return SessionUser.isLoggedIn(session) ? "redirect:/dashboard" : "redirect:/login";
+    }
+
+    @GetMapping("/login")
+    public String loginPage(HttpSession session) {
+        return SessionUser.isLoggedIn(session) ? "redirect:/dashboard" : "login";
+    }
+
+    @PostMapping("/login")
+    public String login(@RequestParam String username, @RequestParam String password,
+            HttpSession session, HttpServletRequest request, RedirectAttributes flash) {
+        try {
+            var user = auth.login(username, password);
+            request.changeSessionId();
+            session.setAttribute(SessionUser.USER_ID, user.userId());
+            session.setAttribute(SessionUser.USERNAME, user.username());
+            session.setAttribute(SessionUser.FULL_NAME, user.fullName());
+            session.setAttribute(SessionUser.ROLE, user.role());
+            session.setAttribute(SessionUser.ROLE_TAG, user.roleTag());
+            session.setAttribute(SessionUser.ADMIN_LEVEL, user.adminLevel());
+            session.setAttribute(SessionUser.DASHBOARD_TITLE, user.dashboardTitle());
+            return "redirect:/dashboard";
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/login";
+        }
+    }
+
+    @PostMapping("/logout")
+    public String logout(HttpSession session) {
+        session.invalidate();
+        return "redirect:/login?logout";
+    }
+
+    // ==================================================================
+    // Dashboard - role dispatch
+    // ==================================================================
+
+    /**
+     * Sends the user to the dashboard that belongs to their role. The REST
+     * API calls these same services ({@code /api/reports/*}).
+     */
+    @GetMapping("/dashboard")
+    public String dashboard(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        if (SessionUser.isAdmin(session)) {
+            loadAdminDashboard(month, model);
+            return "admin/dashboard";
+        }
+        loadMemberDashboard(month, session, model);
+        return "member/dashboard";
+    }
+
+    // ==================================================================
+    // Admin dashboard
+    // ==================================================================
+
+    @GetMapping("/admin/dashboard")
+    public String adminDashboard(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        loadAdminDashboard(month, model);
+        return "admin/dashboard";
+    }
+
+    private void loadAdminDashboard(String month, Model model) {
+        String selectedMonth = normalizeMonth(month);
+        model.addAttribute("activePage", "dashboard");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        model.addAttribute("members", auth.listMembers(selectedMonth));
+        model.addAttribute("todayMeals", meals.todayMeals());
+        var latest = reports.transactions(selectedMonth, null);
+        model.addAttribute("transactions", latest);
+        model.addAttribute("recentTransactions", latest.stream().limit(8).toList());
+    }
+
+    // ==================================================================
+    // Member dashboard
+    // ==================================================================
+
+    @GetMapping("/member/dashboard")
+    public String memberDashboard(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isMember(session)) {
+            return "redirect:/dashboard";
+        }
+        loadMemberDashboard(month, session, model);
+        return "member/dashboard";
+    }
+
+    private void loadMemberDashboard(String month, HttpSession session, Model model) {
+        String selectedMonth = normalizeMonth(month);
+        DashboardResponse data = reports.dashboard(SessionUser.id(session), selectedMonth);
+        model.addAttribute("activePage", "dashboard");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("dash", data);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+    }
+
+    // ==================================================================
+    // Individual balance
+    // ==================================================================
+
+    /** Admin: balances of every member for the selected month. */
+    @GetMapping("/balances")
+    public String balances(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        String selectedMonth = normalizeMonth(month);
+        model.addAttribute("activePage", "balances");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        model.addAttribute("members", auth.listMembers(selectedMonth));
+        return "balances";
+    }
+
+    /**
+     * One member's individual balance page. A member may only open their own
+     * page; admins may open anyone's.
+     */
+    @GetMapping("/balance/{memberId}")
+    public String balanceOf(@PathVariable Long memberId, @RequestParam(required = false) String month,
+            HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        if (!SessionUser.isAdmin(session) && !memberId.equals(SessionUser.id(session))) {
+            model.addAttribute("message", "You can only view your own balance.");
+            return "error/403";
+        }
+        String selectedMonth = normalizeMonth(month);
+        DashboardResponse data;
+        try {
+            data = reports.dashboard(memberId, selectedMonth);
+        } catch (RuntimeException ex) {
+            model.addAttribute("message", ex.getMessage());
+            return "error/404";
+        }
+        model.addAttribute("activePage", "balance");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("dash", data);
+        model.addAttribute("isAdminView", SessionUser.isAdmin(session) && !memberId.equals(SessionUser.id(session)));
+        return "balance-detail";
+    }
+
+    /** Convenience route: a signed-in user opens their own balance. */
+    @GetMapping("/my-balance")
+    public String myBalance(@RequestParam(required = false) String month, HttpSession session) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        Long id = SessionUser.id(session);
+        String query = month == null || month.isBlank() ? "" : "?month=" + month;
+        return "redirect:/balance/" + id + query;
+    }
+
+    // ==================================================================
+    // Members (admin only)
+    // ==================================================================
+
+    @GetMapping("/members")
+    public String members(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        if (!SessionUser.isAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        String selectedMonth = normalizeMonth(month);
+        model.addAttribute("activePage", "members");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("members", auth.listMembers(selectedMonth));
+        return "members";
+    }
+
+    @PostMapping("/members")
+    public String addMember(@RequestParam String username, @RequestParam String password,
+            @RequestParam String fullName, @RequestParam(required = false) String phone,
+            @RequestParam(required = false) String roomNo,
+            @RequestParam(defaultValue = "MEMBER") String role,
+            HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            auth.createMember(new MemberRequest(username, password, fullName, phone, roomNo, role));
+            flash.addFlashAttribute("success", "Member '" + fullName + "' added successfully.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/members";
+    }
+
+    @PostMapping("/deactivate/{id}")
+    public String deactivate(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            // the target's own role (not the session's) decides the redirect:
+            // after deactivation the old session must not be trusted
+            boolean self = id.equals(SessionUser.id(session));
+            auth.deactivateMember(id);
+            if (self) {
+                session.invalidate();
+                return "redirect:/login?deactivated";
+            }
+            flash.addFlashAttribute("success", "Member deactivated. Their history is preserved.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/members";
+    }
+
+    /** Undo a soft delete (no session to end: the account was signed out already). */
+    @PostMapping("/reactivate/{id}")
+    public String reactivate(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            auth.activateMember(id);
+            flash.addFlashAttribute("success", "Member reactivated. They can sign in again.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/members";
+    }
+
+    // ==================================================================
+    // Meals
+    // ==================================================================
+
+    @GetMapping("/meals")
+    public String mealPage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        String selectedMonth = normalizeMonth(month);
+        boolean admin = SessionUser.isAdmin(session);
+        model.addAttribute("activePage", "meals");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("admin", admin);
+        if (admin) {
+            model.addAttribute("members", auth.listMembers(selectedMonth));
+            model.addAttribute("mealRows", meals.listMeals(selectedMonth, null));
+        } else {
+            model.addAttribute("mealRows", meals.listMeals(selectedMonth, SessionUser.id(session)));
+        }
+        model.addAttribute("today", LocalDate.now());
+        return "meals";
+    }
+
+    @PostMapping("/meals")
+    public String saveMeal(@RequestParam Long memberId, @RequestParam LocalDate date,
+            @RequestParam(defaultValue = "0") int breakfast, @RequestParam(defaultValue = "0") int lunch,
+            @RequestParam(defaultValue = "0") int dinner, @RequestParam(required = false) String note,
+            HttpSession session, RedirectAttributes flash) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        boolean admin = SessionUser.isAdmin(session);
+        if (!admin && !memberId.equals(SessionUser.id(session))) {
+            flash.addFlashAttribute("error", "You can only record your own meals.");
+            return "redirect:/meals";
+        }
+        try {
+            meals.saveMeal(new MealRequest(memberId, date, breakfast, lunch, dinner, note));
+            flash.addFlashAttribute("success", "Meal record saved.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/meals";
+    }
+
+    @PostMapping("/meals/{id}/delete")
+    public String deleteMeal(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.deleteMeal(id);
+            flash.addFlashAttribute("success", "Meal record deleted.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/meals";
+    }
+
+    // ==================================================================
+    // Deposits
+    // ==================================================================
+
+    @GetMapping("/deposits")
+    public String depositPage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        String selectedMonth = normalizeMonth(month);
+        boolean admin = SessionUser.isAdmin(session);
+        model.addAttribute("activePage", "deposits");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("admin", admin);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        if (admin) {
+            model.addAttribute("members", auth.listMembers(selectedMonth));
+            model.addAttribute("deposits", reports.transactions(selectedMonth, null).stream()
+                    .filter(t -> "DEPOSIT".equals(t.type())).toList());
+        }
+        return "deposits";
+    }
+
+    @PostMapping("/deposits")
+    public String addDeposit(@RequestParam Long memberId, @RequestParam LocalDate date,
+            @RequestParam BigDecimal amount, @RequestParam(required = false) String paymentMethod,
+            @RequestParam(required = false) String note, HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.addDeposit(memberId, date, amount, paymentMethod, note);
+            flash.addFlashAttribute("success", "Deposit recorded.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/deposits";
+    }
+
+    // ==================================================================
+    // Expenses
+    // ==================================================================
+
+    @GetMapping("/expenses")
+    public String expensePage(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        String selectedMonth = normalizeMonth(month);
+        boolean admin = SessionUser.isAdmin(session);
+        model.addAttribute("activePage", "expenses");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("admin", admin);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        model.addAttribute("expenses", reports.transactions(selectedMonth, null).stream()
+                .filter(t -> !"DEPOSIT".equals(t.type())).toList());
+        return "expenses";
+    }
+
+    @PostMapping("/expenses")
+    public String addExpense(@RequestParam String kind, @RequestParam LocalDate date, @RequestParam BigDecimal amount,
+            @RequestParam(required = false) String category, @RequestParam(required = false) String vendor,
+            @RequestParam(required = false) String note, HttpSession session, RedirectAttributes flash) {
+        if (!adminOnly(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            meals.addExpense(new ExpenseRequest(kind, date, amount, category, vendor, note));
+            flash.addFlashAttribute("success", "Expense recorded.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/expenses";
+    }
+
+    // ==================================================================
+    // Monthly reports
+    // ==================================================================
+
+    @GetMapping("/reports")
+    public String report(@RequestParam(required = false) String month, HttpSession session, Model model) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return "redirect:/login";
+        }
+        String selectedMonth = normalizeMonth(month);
+        ReportResponse report = reports.monthlyReport(selectedMonth);
+        model.addAttribute("activePage", "reports");
+        model.addAttribute("month", selectedMonth);
+        model.addAttribute("report", report);
+        model.addAttribute("admin", SessionUser.isAdmin(session));
+        model.addAttribute("myRow", report.members().stream()
+                .filter(row -> row.memberId().equals(SessionUser.id(session)))
+                .findFirst().orElse(null));
+        return "reports";
+    }
+
+    // ==================================================================
+    // Helpers
+    // ==================================================================
+
+    /**
+     * Admin-only guard that also gives a friendly redirect instead of a blank 403.
+     */
+    private boolean adminOnly(HttpSession session) {
+        return SessionUser.isAdmin(session);
+    }
+
+    /** Missing/invalid month -> current month (never throws for a normal user). */
+    private String normalizeMonth(String month) {
+        try {
+            return MonthSupport.parse(month).toString();
+        } catch (IllegalArgumentException ex) {
+            return YearMonth.now().toString();
+        }
+    }
+}

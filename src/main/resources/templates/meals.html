@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Meals')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('DAILY TRACKING', 'Meal management', 'Breakfast, lunch and dinner records.', '/meals')}"></div>
+
+  <!-- Record form: admin records for anyone, member records for self -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Record a meal</h2>
+        <p class="muted">One record per member per day. Saving again updates that day.</p>
+      </div>
+    </div>
+
+    <form class="form-grid" method="post" th:action="@{/meals}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field" th:if="${admin}">
+        <label for="memberId">Member</label>
+        <select id="memberId" name="memberId" required>
+          <option value="">Choose member</option>
+          <option th:each="m : ${members}" th:value="${m.id}"
+                  th:text="${m.fullName + ' (' + (m.role == 'MEMBER' or m.role == 'MANAGER' ? (m.roomNo ?: 'No room') : m.role) + ')'}"></option>
+        </select>
+      </div>
+      <div class="field" th:unless="${admin}">
+        <label>Member</label>
+        <input type="text" th:value="${session.fullName}" disabled>
+        <input type="hidden" name="memberId" th:value="${session.userId}">
+      </div>
+
+      <div class="field">
+        <label for="date">Date</label>
+        <input id="date" type="date" name="date" th:value="${today}" th:max="${today}" required>
+      </div>
+      <div class="field">
+        <label for="breakfast">Breakfast</label>
+        <input id="breakfast" type="number" name="breakfast" min="0" max="5" value="0" required>
+      </div>
+      <div class="field">
+        <label for="lunch">Lunch</label>
+        <input id="lunch" type="number" name="lunch" min="0" max="5" value="0" required>
+      </div>
+      <div class="field">
+        <label for="dinner">Dinner</label>
+        <input id="dinner" type="number" name="dinner" min="0" max="5" value="0" required>
+      </div>
+      <div class="field wide">
+        <label for="note">Note</label>
+        <input id="note" name="note" placeholder="Optional note">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Save meal record</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Records table -->
+  <section class="panel">
+    <div class="panel-heading">
+      <div>
+        <h2>Meal records</h2>
+        <p class="muted" th:text="${'Records for ' + month}">Monthly records</p>
+      </div>
+      <span class="pill" th:text="${#lists.size(mealRows) + ' records'}">0 records</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+        <tr>
+          <th>Date</th>
+          <th th:if="${admin}">Member</th>
+          <th>Room</th>
+          <th class="num">Breakfast</th>
+          <th class="num">Lunch</th>
+          <th class="num">Dinner</th>
+          <th class="num">Total</th>
+          <th>Note</th>
+          <th th:if="${admin}"></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${mealRows}">
+          <td th:text="${m.date}">Date</td>
+          <td th:if="${admin}"><b th:text="${m.memberName}">Name</b></td>
+          <td th:text="${m.roomNo ?: '—'}">Room</td>
+          <td class="num" th:text="${m.breakfast}">0</td>
+          <td class="num" th:text="${m.lunch}">0</td>
+          <td class="num" th:text="${m.dinner}">0</td>
+          <td class="num"><b th:text="${m.total}">0</b></td>
+          <td th:text="${m.note ?: '—'}">—</td>
+          <td th:if="${admin}">
+            <form method="post" th:action="@{/meals/{id}/delete(id=${m.id})}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+              <button class="btn danger small" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(mealRows)}">
+          <td colspan="9" class="empty">No meal records for this month.</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

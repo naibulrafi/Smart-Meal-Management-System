@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Balances')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('ACCOUNTS', 'Individual balances', 'Meal cost and due for every member.', '/balances')}"></div>
+
+  <section class="stats">
+    <div class="stat-card">
+      <span class="stat-label">Meal rate</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.mealRate, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint" th:text="${'For ' + month}">Month</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total meals</span>
+      <strong class="stat-value" th:text="${report.totalMeals}">0</strong>
+      <small class="stat-hint">All members</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total deposits</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalDeposit, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Received</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total expense</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalExpense, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Bazar + other</small>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Balance sheet</h2><p class="muted">Cost = meals × meal rate. Due = cost − deposit.</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+        <tr><th>Member</th><th>Username</th><th class="num">Meals</th><th class="num">Deposit</th>
+            <th class="num">Meal cost</th><th class="num">Due</th><th></th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${members}" th:if="${m.role != 'ADMIN'}">
+          <td><b th:text="${m.fullName}">Name</b><small class="muted" th:text="${m.roomNo ?: 'No room'}">Room</small></td>
+          <td th:text="${m.username}">username</td>
+          <td class="num" th:text="${m.totalMeals}">0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.totalDeposit, 1, 2)}">৳0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.mealCost, 1, 2)}">৳0</td>
+          <td class="num" th:classappend="${m.due.signum() > 0} ? 'due' : 'settled'"
+              th:text="${'৳ ' + #numbers.formatDecimal(m.due, 1, 2)}">৳0</td>
+          <td><a class="text-link" th:href="@{/balance/{id}(id=${m.id}, month=${month})}">Statement →</a></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

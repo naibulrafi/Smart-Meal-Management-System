@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Monthly Report')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div th:replace="~{fragments :: pageHeading('ANALYTICS', 'Monthly report', 'A clear summary of the mess account.', '/reports')}"></div>
+
+  <section class="stats">
+    <div class="stat-card">
+      <span class="stat-label">Total meals</span>
+      <strong class="stat-value" th:text="${report.totalMeals}">0</strong>
+      <small class="stat-hint" th:text="${month}">Month</small>
+    </div>
+    <div class="stat-card accent">
+      <span class="stat-label">Meal rate</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.mealRate, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Total expense ÷ total meals</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total deposit</span>
+      <strong class="stat-value" th:text="${'৳ ' + #numbers.formatDecimal(report.totalDeposit, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Received</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Net mess balance</span>
+      <strong class="stat-value"
+              th:classappend="${report.messBalance.signum() < 0} ? 'negative' : 'positive'"
+              th:text="${'৳ ' + #numbers.formatDecimal(report.messBalance, 1, 2)}">৳0.00</strong>
+      <small class="stat-hint">Deposits − expenses</small>
+    </div>
+  </section>
+
+  <div class="content-grid">
+    <!-- Expense breakdown -->
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Account breakdown</h2><p class="muted">Where the money went</p></div></div>
+      <dl class="def-list">
+        <div><dt>Bazar</dt><dd th:text="${'৳ ' + #numbers.formatDecimal(report.totalBazar, 1, 2)}">৳0</dd></div>
+        <div><dt>Other expenses</dt><dd th:text="${'৳ ' + #numbers.formatDecimal(report.totalOtherExpense, 1, 2)}">৳0</dd></div>
+        <div><dt>Total expense</dt><dd th:text="${'৳ ' + #numbers.formatDecimal(report.totalExpense, 1, 2)}">৳0</dd></div>
+        <div><dt>Total deposits</dt><dd th:text="${'৳ ' + #numbers.formatDecimal(report.totalDeposit, 1, 2)}">৳0</dd></div>
+      </dl>
+    </section>
+
+    <!-- Export / meta -->
+    <section class="panel">
+      <div class="panel-heading"><div><h2 th:text="${report.title}">Monthly report</h2><p class="muted">Server-generated report</p></div></div>
+      <dl class="def-list">
+        <div><dt>Generated at</dt><dd th:text="${#temporals.format(report.generatedAt, 'dd MMM yyyy, HH:mm')}">—</dd></div>
+        <div><dt>Members in report</dt><dd th:text="${#lists.size(report.members)}">0</dd></div>
+      </dl>
+      <a class="btn light" th:href="@{/api/reports/monthly/text(month=${month})}" target="_blank" rel="noopener">
+        Download text report ↗
+      </a>
+      <p class="muted small-note">The text report is produced by the existing REST API and the pure-Java MonthlyReport class.</p>
+    </section>
+  </div>
+
+  <!-- Admin: full member table -->
+  <section class="panel" th:if="${admin}">
+    <div class="panel-heading"><div><h2>Member-wise report</h2><p class="muted">Meal cost and due per member</p></div></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Member</th><th class="num">Meals</th><th class="num">Deposit</th><th class="num">Meal cost</th><th class="num">Due</th></tr></thead>
+        <tbody>
+        <tr th:each="m : ${report.members}">
+          <td><b th:text="${m.fullName}">Name</b></td>
+          <td class="num" th:text="${m.meals}">0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.deposit, 1, 2)}">৳0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(m.mealCost, 1, 2)}">৳0</td>
+          <td class="num" th:classappend="${m.due.signum() > 0} ? 'due' : 'settled'"
+              th:text="${'৳ ' + #numbers.formatDecimal(m.due, 1, 2)}">৳0</td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(report.members)}"><td colspan="5" class="empty">No members in this report.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Member: only own row -->
+  <section class="panel" th:unless="${admin}">
+    <div class="panel-heading"><div><h2>My part of the report</h2><p class="muted">Other members' amounts are private.</p></div></div>
+    <div class="table-wrap" th:if="${myRow != null}">
+      <table>
+        <thead><tr><th>Member</th><th class="num">Meals</th><th class="num">Deposit</th><th class="num">Meal cost</th><th class="num">Due</th></tr></thead>
+        <tbody>
+        <tr>
+          <td><b th:text="${myRow.fullName}">Name</b></td>
+          <td class="num" th:text="${myRow.meals}">0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(myRow.deposit, 1, 2)}">৳0</td>
+          <td class="num" th:text="${'৳ ' + #numbers.formatDecimal(myRow.mealCost, 1, 2)}">৳0</td>
+          <td class="num" th:classappend="${myRow.due.signum() > 0} ? 'due' : 'settled'"
+              th:text="${'৳ ' + #numbers.formatDecimal(myRow.due, 1, 2)}">৳0</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" th:if="${myRow == null}">You have no activity in this month's report.</p>
+  </section>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dashboard | MealMate</title><link rel="stylesheet" th:href="@{/css/style.css}"></head><body>
+<div th:replace="~{fragments :: nav}"></div><main class="container"><div th:replace="~{fragments :: alerts}"></div>
+<div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>Dashboard</h1><p class="muted">Your mess at a glance.</p></div><form class="month-filter" method="get"><input type="month" name="month" th:value="${month}"><button class="btn light">View</button></form></div>
+<section class="stats">
+<div class="stat-card"><span>Total meals</span><strong th:text="${report.totalMeals}">0</strong><small>This month</small></div>
+<div class="stat-card"><span>Meal rate</span><strong>৳ <i th:text="${#numbers.formatDecimal(report.mealRate,1,2)}">0.00</i></strong><small>Per meal</small></div>
+<div class="stat-card"><span>Total deposits</span><strong>৳ <i th:text="${#numbers.formatDecimal(report.totalDeposit,1,2)}">0.00</i></strong><small>Received this month</small></div>
+<div class="stat-card"><span>Total expenses</span><strong>৳ <i th:text="${#numbers.formatDecimal(report.totalExpense,1,2)}">0.00</i></strong><small>Bazar + other</small></div>
+</section>
+<section class="content-grid"><div class="panel"><div class="panel-heading"><div><h2>Member balances</h2><p class="muted">Monthly meal cost and due</p></div><a th:href="@{/members}" class="text-link">All members →</a></div>
+<div class="table-wrap"><table><thead><tr><th>Member</th><th>Meals</th><th>Deposit</th><th>Due</th></tr></thead><tbody><tr th:each="m : ${members}"><td><b th:text="${m.fullName}">Name</b><small th:text="${m.roomNo}">Room</small></td><td th:text="${m.totalMeals}">0</td><td>৳ <span th:text="${#numbers.formatDecimal(m.totalDeposit,1,2)}">0</span></td><td class="amount" th:text="${'৳ ' + #numbers.formatDecimal(m.due,1,2)}">৳0</td></tr><tr th:if="${#lists.isEmpty(members)}"><td colspan="4" class="empty">No members found.</td></tr></tbody></table></div></div>
+<div class="panel"><div class="panel-heading"><div><h2>Today’s meals</h2><p class="muted">Meal entries recorded today</p></div><a th:href="@{/meals}" class="text-link">Manage →</a></div>
+<div class="meal-summary" th:each="m : ${todayMeals}"><div><b th:text="${m.memberName}">Member</b><small th:text="${m.roomNo}">Room</small></div><strong th:text="${m.total + ' meals'}">3 meals</strong></div><p class="empty" th:if="${#lists.isEmpty(todayMeals)}">No meals recorded today.</p></div></section>
+</main></body></html>
