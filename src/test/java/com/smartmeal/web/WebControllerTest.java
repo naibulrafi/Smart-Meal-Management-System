@@ -745,4 +745,23 @@ class WebControllerTest {
                                                                 "attachment; filename=\"meal-manager-report-2026-10.txt\"")))
                                 .andExpect(content().string(containsString("Monthly Report")));
         }
+
+        @Test
+        void pdfReportDownloadsAsFile() throws Exception {
+                mvc.perform(get("/reports/pdf").param("month", "2026-10"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+
+                Cookie[] admin = loginAs("admin", "admin123");
+                byte[] pdf = mvc.perform(get("/reports/pdf").param("month", "2026-10").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andExpect(content().contentTypeCompatibleWith("application/pdf"))
+                                .andExpect(header().string("Content-Disposition",
+                                                org.hamcrest.Matchers.containsString(
+                                                                "attachment; filename=\"meal-manager-report-2026-10.pdf\"")))
+                                .andReturn().getResponse().getContentAsByteArray();
+                org.junit.jupiter.api.Assertions.assertTrue(pdf.length > 1000);
+                org.junit.jupiter.api.Assertions.assertEquals("%PDF",
+                                new String(pdf, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        }
 }

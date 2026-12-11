@@ -69,6 +69,13 @@
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
+        <!-- PDF generation for the downloadable monthly report. -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>2.0.3</version>
+        </dependency>
+
         <!-- Shared, database-backed HTTP sessions for Vercel's stateless instances. -->
         <dependency>
             <groupId>org.springframework.session</groupId>

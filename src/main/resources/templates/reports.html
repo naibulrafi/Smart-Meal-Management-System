@@ -53,8 +53,11 @@
         <div><dt>Generated at</dt><dd th:text="${#temporals.format(report.generatedAt, 'dd MMM yyyy, HH:mm')}">—</dd></div>
         <div><dt>Members in report</dt><dd th:text="${#lists.size(report.members)}">0</dd></div>
       </dl>
+      <a class="btn primary" th:href="@{/reports/pdf(month=${month})}">
+        Download PDF report
+      </a>
       <a class="btn light" th:href="@{/reports/text(month=${month})}">
-        Download text report ↗
+        Download text report
       </a>
       <p class="muted small-note">The text report is generated on the server by the pure-Java MonthlyReport class.</p>
     </section>

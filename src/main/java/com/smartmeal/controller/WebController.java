@@ -7,6 +7,7 @@ import com.smartmeal.dto.MemberRequest;
 import com.smartmeal.dto.ReportResponse;
 import com.smartmeal.service.AuthService;
 import com.smartmeal.service.MealAccountService;
+import com.smartmeal.service.PdfReportService;
 import com.smartmeal.service.MonthSupport;
 import com.smartmeal.service.ReportService;
 import jakarta.servlet.http.HttpSession;
@@ -52,11 +53,14 @@ public class WebController {
     private final AuthService auth;
     private final MealAccountService meals;
     private final ReportService reports;
+    private final PdfReportService pdfReports;
 
-    public WebController(AuthService auth, MealAccountService meals, ReportService reports) {
+    public WebController(AuthService auth, MealAccountService meals, ReportService reports,
+            PdfReportService pdfReports) {
         this.auth = auth;
         this.meals = meals;
         this.reports = reports;
+        this.pdfReports = pdfReports;
     }
 
     // ==================================================================
@@ -556,6 +560,23 @@ public class WebController {
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"meal-manager-report-" + selectedMonth + ".txt\"")
                 .body(body);
+    }
+
+    /** Downloads the monthly report as a PDF file. */
+    @GetMapping("/reports/pdf")
+    public ResponseEntity<byte[]> downloadPdfReport(@RequestParam(required = false) String month,
+            HttpSession session) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(HttpHeaders.LOCATION, "/login").build();
+        }
+        String selectedMonth = normalizeMonth(month);
+        byte[] pdf = pdfReports.monthlyReportPdf(selectedMonth);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"meal-manager-report-" + selectedMonth + ".pdf\"")
+                .body(pdf);
     }
 
     // ==================================================================
