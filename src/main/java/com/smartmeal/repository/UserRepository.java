@@ -1,4 +1,6 @@
 package com.smartmeal.repository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.smartmeal.entity.UserEntity;
 import com.smartmeal.entity.UserRole;
@@ -31,5 +33,7 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     long countByMessOwnerId(Long messOwnerId);
 
-    void deleteByMessOwnerId(Long messOwnerId);
+    @Modifying
+        @Transactional
+        void deleteByMessOwnerId(Long messOwnerId);
 }

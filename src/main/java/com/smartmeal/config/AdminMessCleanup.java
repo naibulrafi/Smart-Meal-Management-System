@@ -42,6 +42,17 @@ public class AdminMessCleanup {
             if (seedData) {
                 return;
             }
+            try {
+                cleanup(users, meals, transactions);
+            } catch (Exception ex) {
+                // never let a cleanup failure take the whole app down
+                System.out.println("[AdminMessCleanup] skipped: " + ex);
+            }
+        };
+    }
+
+    private void cleanup(UserRepository users, MealRepository meals,
+            TransactionRepository transactions) {
             UserEntity admin = users.findFirstByRoleOrderByIdAsc(UserRole.ADMIN).orElse(null);
             if (admin == null) {
                 return;
@@ -60,6 +71,5 @@ public class AdminMessCleanup {
                 System.out.println("[AdminMessCleanup] removed the super admin's old mess data ("
                         + removed + " account(s)); admin account kept");
             }
-        };
     }
 }

@@ -1,4 +1,6 @@
 package com.smartmeal.repository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.smartmeal.entity.TransactionEntity;
 import com.smartmeal.entity.TransactionKind;
@@ -20,6 +22,8 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
         void deleteByMemberId(Long memberId);
 
+        @Modifying
+        @Transactional
         void deleteByMessOwnerId(Long messOwnerId);
 
         /** Legacy rows that still need a mess assigned (startup backfill). */
