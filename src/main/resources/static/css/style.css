@@ -759,6 +759,11 @@ input[type="date"] {
   margin: 12px 0 0;
 }
 
+.login-register-note {
+  margin-top: 20px;
+  text-align: center;
+}
+
 /* ---------- state panels (403 / 404 / 500) ---------- */
 .state-panel {
   max-width: 640px;
