@@ -8,13 +8,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Spring Data JPA repository for users.
- *
- * <p>
- * SYLLABUS ----- Interface-based abstraction: we write NO SQL. Spring
- * generates the implementation at startup by reading the method names
- * ({@code findByUsername}, {@code findByRoleOrderByFullNameAsc}, ...).
- * </p>
+ * Spring Data JPA repository for users. Every list query is scoped to one
+ * mess ({@code messOwnerId}) so managers never see each other's members.
  */
 public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
@@ -22,7 +17,13 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     boolean existsByUsernameIgnoreCase(String username);
 
-    List<UserEntity> findByRoleOrderByFullNameAsc(UserRole role);
+    List<UserEntity> findByMessOwnerIdOrderByRoleAscFullNameAsc(Long messOwnerId);
 
-    List<UserEntity> findAllByOrderByRoleAscFullNameAsc();
+    List<UserEntity> findByMessOwnerIdAndRoleOrderByFullNameAsc(Long messOwnerId, UserRole role);
+
+    /** The super admin: the earliest ADMIN account. */
+    Optional<UserEntity> findFirstByRoleOrderByIdAsc(UserRole role);
+
+    /** Legacy rows that still need a mess assigned (startup backfill). */
+    List<UserEntity> findByMessOwnerIdIsNull();
 }

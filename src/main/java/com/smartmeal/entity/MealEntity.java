@@ -26,6 +26,9 @@ public class MealEntity {
     @Column(name = "member_id", nullable = false)
     private Long memberId;
 
+    /** Mess this record belongs to (owner's user id); scopes every query. */
+    private Long messOwnerId;
+
     @Column(name = "meal_date", nullable = false)
     private LocalDate mealDate;
 
@@ -67,6 +70,14 @@ public class MealEntity {
 
     public void setMemberId(Long memberId) {
         this.memberId = memberId;
+    }
+
+    public Long getMessOwnerId() {
+        return messOwnerId;
+    }
+
+    public void setMessOwnerId(Long messOwnerId) {
+        this.messOwnerId = messOwnerId;
     }
 
     public LocalDate getMealDate() {

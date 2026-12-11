@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Manager Requests')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">ADMIN PANEL</p>
+      <h1>Manager registration requests</h1>
+      <p class="muted">Approve an application to give the manager their own empty mess.
+        Rejecting removes the application.</p>
+    </div>
+  </div>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Pending requests</h2>
+        <p class="muted" th:text="${#lists.size(requests)} + ' waiting for review'">0 waiting</p></div>
+    </div>
+
+    <p class="muted" th:if="${#lists.isEmpty(requests)}">No pending registration requests.</p>
+
+    <div class="table-wrap" th:unless="${#lists.isEmpty(requests)}">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Mobile</th>
+            <th>Mess name</th>
+            <th>Applied</th>
+            <th>Decision</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="req : ${requests}">
+            <td th:text="${req.fullName}">Name</td>
+            <td th:text="${req.username}">username</td>
+            <td th:text="${req.phone != null ? req.phone : '—'}">01</td>
+            <td th:text="${req.messName != null ? req.messName : '—'}">Mess</td>
+            <td th:text="${#temporals.format(req.createdAt, 'dd MMM yyyy, HH:mm')}">—</td>
+            <td>
+              <form method="post" th:action="@{/admin/registrations/{id}/approve(id=${req.id})}"
+                    style="display:inline">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn primary small" type="submit">Approve</button>
+              </form>
+              <form method="post" th:action="@{/admin/registrations/{id}/reject(id=${req.id})}"
+                    style="display:inline">
+                <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                <button class="btn danger small" type="submit">Reject</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

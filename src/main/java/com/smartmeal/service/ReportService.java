@@ -51,18 +51,18 @@ public class ReportService {
     // ------------------------------------------------------------------
     // Monthly report
     // ------------------------------------------------------------------
-    public ReportResponse monthlyReport(String monthText) {
+    public ReportResponse monthlyReport(String monthText, Long messOwnerId) {
         YearMonth month = MonthSupport.parse(monthText);
-        int totalMeals = accountService.totalMealsInMonth(month);
-        BigDecimal totalDeposit = accountService.totalDeposit(month);
-        BigDecimal totalBazar = accountService.totalBazar(month);
-        BigDecimal totalOther = accountService.totalOtherExpense(month);
+        int totalMeals = accountService.totalMealsInMonth(month, messOwnerId);
+        BigDecimal totalDeposit = accountService.totalDeposit(month, messOwnerId);
+        BigDecimal totalBazar = accountService.totalBazar(month, messOwnerId);
+        BigDecimal totalOther = accountService.totalOtherExpense(month, messOwnerId);
         BigDecimal totalExpense = totalBazar.add(totalOther);
         BigDecimal mealRate = MealCalculator.calculateMealRate(MoneyUtils.toMoney(totalExpense), totalMeals)
                 .getAmount();
 
         List<ReportResponse.MemberBalanceRow> rows = new ArrayList<>();
-        for (UserEntity user : membersAndManagers()) {
+        for (UserEntity user : membersAndManagers(messOwnerId)) {
             int meals = accountService.mealsOfMemberInMonth(user.getId(), month);
             BigDecimal deposit = depositsOf(user.getId(), month);
             BigDecimal cost = MoneyUtils.toMoney(mealRate.multiply(BigDecimal.valueOf(meals))).getAmount();
@@ -94,9 +94,9 @@ public class ReportService {
     }
 
     /** The same report rendered as plain text, ready to be saved to a file. */
-    public String monthlyReportText(String monthText) {
+    public String monthlyReportText(String monthText, Long messOwnerId) {
         YearMonth month = MonthSupport.parse(monthText);
-        ReportResponse report = monthlyReport(monthText);
+        ReportResponse report = monthlyReport(monthText, messOwnerId);
 
         MonthlyReport domainReport = new MonthlyReport(month.getYear(), month.getMonthValue());
         domainReport.setTotalMeals(report.totalMeals());
@@ -121,13 +121,14 @@ public class ReportService {
             throw new IllegalArgumentException("Admins do not have a member dashboard");
         }
 
+        Long messOwnerId = member.getMessOwnerId();
         int meals = accountService.mealsOfMemberInMonth(memberId, month);
         BigDecimal deposit = depositsOf(memberId, month);
-        BigDecimal rate = accountService.currentMealRate(month);
+        BigDecimal rate = accountService.currentMealRate(month, messOwnerId);
         BigDecimal cost = MoneyUtils.toMoney(rate.multiply(BigDecimal.valueOf(meals))).getAmount();
         BigDecimal due = MoneyUtils.toMoney(cost.subtract(deposit)).getAmount();
 
-        List<MealResponse> recentMeals = accountService.listMeals(month.toString(), memberId);
+        List<MealResponse> recentMeals = accountService.listMeals(month.toString(), memberId, messOwnerId);
         List<TransactionResponse> recentTransactions = new ArrayList<>();
         for (TransactionEntity tx : accountService.transactionsOfMember(memberId)) {
             recentTransactions.add(toTransactionResponse(tx, member.getFullName()));
@@ -137,18 +138,18 @@ public class ReportService {
                 month.getYear(), month.getMonthValue(),
                 MoneyUtils.toMoney(rate).getAmount(), meals,
                 MoneyUtils.toMoney(deposit).getAmount(), cost, due,
-                BigDecimal.valueOf(accountService.totalMealsInMonth(month)),
-                MoneyUtils.toMoney(accountService.totalExpense(month)).getAmount(),
+                BigDecimal.valueOf(accountService.totalMealsInMonth(month, messOwnerId)),
+                MoneyUtils.toMoney(accountService.totalExpense(month, messOwnerId)).getAmount(),
                 recentMeals, recentTransactions, LocalDateTime.now());
     }
 
     // ------------------------------------------------------------------
     // Transaction history
     // ------------------------------------------------------------------
-    public List<TransactionResponse> transactions(String monthText, Long memberId) {
+    public List<TransactionResponse> transactions(String monthText, Long memberId, Long messOwnerId) {
         YearMonth month = MonthSupport.parse(monthText);
         List<TransactionEntity> source = memberId == null
-                ? accountService.transactionsInMonth(month)
+                ? accountService.transactionsInMonth(month, messOwnerId)
                 : accountService.transactionsOfMember(memberId);
         List<TransactionResponse> result = new ArrayList<>();
         for (TransactionEntity tx : source) {
@@ -175,10 +176,11 @@ public class ReportService {
     // ------------------------------------------------------------------
     // Small helpers
     // ------------------------------------------------------------------
-    /** All members plus managers - the users that eat meals. */
-    private List<UserEntity> membersAndManagers() {
-        List<UserEntity> result = new ArrayList<>(userRepository.findByRoleOrderByFullNameAsc(UserRole.MEMBER));
-        result.addAll(userRepository.findByRoleOrderByFullNameAsc(UserRole.MANAGER));
+    /** Members plus managers of ONE mess - the users that eat meals there. */
+    private List<UserEntity> membersAndManagers(Long messOwnerId) {
+        List<UserEntity> result = new ArrayList<>(
+                userRepository.findByMessOwnerIdAndRoleOrderByFullNameAsc(messOwnerId, UserRole.MEMBER));
+        result.addAll(userRepository.findByMessOwnerIdAndRoleOrderByFullNameAsc(messOwnerId, UserRole.MANAGER));
         return result;
     }
 

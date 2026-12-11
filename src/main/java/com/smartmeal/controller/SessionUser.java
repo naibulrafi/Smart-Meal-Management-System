@@ -22,6 +22,8 @@ final class SessionUser {
     static final String ROLE_TAG = "roleTag";
     static final String ADMIN_LEVEL = "adminLevel";
     static final String DASHBOARD_TITLE = "dashboardTitle";
+    static final String MESS_OWNER_ID = "messOwnerId";
+    static final String SUPER_ADMIN = "superAdmin";
 
     private SessionUser() {
     }
@@ -44,6 +46,31 @@ final class SessionUser {
     static Long id(HttpSession session) {
         Object value = session.getAttribute(USER_ID);
         return value instanceof Long id ? id : null;
+    }
+
+    /** The mess every query of this session is scoped to (owner's user id). */
+    static Long messOwnerId(HttpSession session) {
+        Object value = session.getAttribute(MESS_OWNER_ID);
+        return value instanceof Long id ? id : null;
+    }
+
+    /** Platform owner: approves/rejects meal-manager registrations. */
+    static boolean isSuperAdmin(HttpSession session) {
+        return isLoggedIn(session) && Boolean.TRUE.equals(session.getAttribute(SUPER_ADMIN));
+    }
+
+    /**
+     * Mess scope for REST calls: the signed-in user's mess. The legacy REST
+     * API is blocked in production; in dev it still requires a login so one
+     * mess can never read or change another mess's data through it.
+     */
+    static Long requireMessOwnerId(HttpSession session) {
+        Long messId = messOwnerId(session);
+        if (messId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Sign in required");
+        }
+        return messId;
     }
 
     static String fullName(HttpSession session) {

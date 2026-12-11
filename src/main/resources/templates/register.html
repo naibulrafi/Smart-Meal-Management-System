@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Register as Meal Manager')}"></head>
+<body class="login-page">
+
+<main class="login-wrap">
+  <section class="login-brand">
+    <img class="login-logo" th:src="@{/img/logo-icon.png}" alt="Meal Manager logo">
+    <p class="eyebrow">MEAL MANAGER</p>
+    <h1>Run your own<br><span>mess, your way.</span></h1>
+    <p class="muted-light">
+      Register as a meal manager and get a completely separate workspace for
+      your mess — your members, your meals, your accounts.
+    </p>
+    <ul class="login-features">
+      <li>Your own empty dashboard after approval</li>
+      <li>Add your mess members yourself</li>
+      <li>No other manager can see your data</li>
+    </ul>
+  </section>
+
+  <section class="login-card">
+    <p class="eyebrow">NEW MANAGER</p>
+    <h2>Register as Meal Manager</h2>
+    <p class="muted">Your account is activated after admin approval.</p>
+
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <form method="post" th:action="@{/register}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <label for="fullName">Your name</label>
+      <input id="fullName" name="fullName" type="text" placeholder="Full name" required
+             autocomplete="name">
+
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" placeholder="Choose a username" required
+             minlength="3" autocomplete="username">
+
+      <label for="phone">Mobile number</label>
+      <input id="phone" name="phone" type="tel" placeholder="01XXXXXXXXX"
+             autocomplete="tel">
+
+      <label for="messName">Mess name</label>
+      <input id="messName" name="messName" type="text" placeholder="e.g. Green View Mess">
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="At least 4 characters"
+             required minlength="4" autocomplete="new-password">
+
+      <label for="confirmPassword">Confirm password</label>
+      <input id="confirmPassword" name="confirmPassword" type="password"
+             placeholder="Type the password again" required minlength="4"
+             autocomplete="new-password">
+
+      <button class="btn primary full" type="submit">Submit registration</button>
+    </form>
+
+    <p class="muted small-note">Already have an account?
+      <a th:href="@{/login}"><strong>Sign in</strong></a>
+    </p>
+  </section>
+</main>
+
+</body>
+</html>

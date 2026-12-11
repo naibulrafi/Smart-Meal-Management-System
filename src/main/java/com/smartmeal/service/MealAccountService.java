@@ -67,15 +67,17 @@ public class MealAccountService implements MealManageable {
      * @throws InvalidMealException from the custom exception hierarchy (the
      *                              integration test exercises this)
      */
-    public MealResponse saveMeal(MealRequest request) {
+    public MealResponse saveMeal(MealRequest request, Long messOwnerId) {
         validateMealDate(request.date());
         if (request.breakfast() < 0 || request.lunch() < 0 || request.dinner() < 0) {
             throw failMeal("Meal counts cannot be negative");
         }
         UserEntity member = requireMember(request.memberId());
+        requireSameMess(member, messOwnerId);
 
         MealEntity meal = mealRepository.findByMemberIdAndMealDate(request.memberId(), request.date())
                 .orElseGet(() -> new MealEntity(request.memberId(), request.date(), 0, 0, 0, request.note()));
+        meal.setMessOwnerId(messOwnerId);
         meal.setBreakfast(request.breakfast());
         meal.setLunch(request.lunch());
         meal.setDinner(request.dinner());
@@ -83,9 +85,14 @@ public class MealAccountService implements MealManageable {
         return toResponse(mealRepository.save(meal), member);
     }
 
-    /** Removes a meal row. */
-    public void deleteMeal(Long mealId) {
-        mealRepository.deleteById(mealId);
+    /** Removes a meal row of the caller's own mess. */
+    public void deleteMeal(Long mealId, Long messOwnerId) {
+        MealEntity meal = mealRepository.findById(mealId)
+                .orElseThrow(() -> new IllegalArgumentException("No meal record with id " + mealId));
+        if (!messOwnerId.equals(meal.getMessOwnerId())) {
+            throw new IllegalArgumentException("That meal record belongs to another mess");
+        }
+        mealRepository.delete(meal);
     }
 
     /** Removes every meal row of one member (used by the hard member delete). */
@@ -94,11 +101,12 @@ public class MealAccountService implements MealManageable {
     }
 
     @Transactional(readOnly = true)
-    public List<MealResponse> listMeals(String month, Long memberId) {
+    public List<MealResponse> listMeals(String month, Long memberId, Long messOwnerId) {
         YearMonth ym = MonthSupport.parse(month);
         List<MealResponse> result = new ArrayList<>();
-        for (MealEntity meal : mealRepository.findByMealDateBetweenOrderByMealDateAscMemberIdAsc(
-                ym.atDay(1), ym.atEndOfMonth())) {
+        for (MealEntity meal : mealRepository
+                .findByMessOwnerIdAndMealDateBetweenOrderByMealDateAscMemberIdAsc(
+                        messOwnerId, ym.atDay(1), ym.atEndOfMonth())) {
             if (memberId != null && !memberId.equals(meal.getMemberId())) {
                 continue;
             }
@@ -109,11 +117,12 @@ public class MealAccountService implements MealManageable {
     }
 
     @Transactional(readOnly = true)
-    public List<MealResponse> todayMeals() {
+    public List<MealResponse> todayMeals(Long messOwnerId) {
         LocalDate today = LocalDate.now();
         // one row per member per day: record breakfast+lunch+dinner in a single save
         // (saveMeal replaces the day), because Recalculate Summary sums the rows
-        return mealRepository.findByMealDateBetweenOrderByMealDateAscMemberIdAsc(today, today).stream()
+        return mealRepository.findByMessOwnerIdAndMealDateBetweenOrderByMealDateAscMemberIdAsc(
+                        messOwnerId, today, today).stream()
                 .collect(Collectors.groupingBy(MealEntity::getMemberId,
                         java.util.LinkedHashMap::new, Collectors.toList()))
                 .entrySet().stream()
@@ -145,6 +154,7 @@ public class MealAccountService implements MealManageable {
         meal.setBreakfast(breakfast);
         meal.setLunch(lunch);
         meal.setDinner(dinner);
+        meal.setMessOwnerId(member.getMessOwnerId());
         MealEntity saved = mealRepository.save(meal);
 
         com.smartmeal.model.Member domainMember = new com.smartmeal.model.Member(member.getId(), member.getUsername(),
@@ -183,8 +193,8 @@ public class MealAccountService implements MealManageable {
     }
 
     @Transactional(readOnly = true)
-    public int totalMealsInMonth(YearMonth month) {
-        return (int) mealRepository.sumMealsBetween(month.atDay(1), month.atEndOfMonth());
+    public int totalMealsInMonth(YearMonth month, Long messOwnerId) {
+        return (int) mealRepository.sumMealsBetween(messOwnerId, month.atDay(1), month.atEndOfMonth());
     }
 
     // ==================================================================
@@ -192,20 +202,21 @@ public class MealAccountService implements MealManageable {
     // ==================================================================
     /** Records a deposit from a member. */
     public TransactionEntity addDeposit(Long memberId, LocalDate date, BigDecimal amount,
-            String paymentMethod, String note) {
-        requireMember(memberId);
+            String paymentMethod, String note, Long messOwnerId) {
+        requireSameMess(requireMember(memberId), messOwnerId);
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw failAmount("Deposit must be greater than zero");
         }
         TransactionEntity tx = new TransactionEntity(TransactionKind.DEPOSIT, date, amount);
         tx.setMemberId(memberId);
+        tx.setMessOwnerId(messOwnerId);
         tx.setPaymentMethod(paymentMethod);
         tx.setNote(note);
         return transactionRepository.save(tx);
     }
 
     /** Records a bazar purchase or another expense. */
-    public TransactionEntity addExpense(ExpenseRequest request) {
+    public TransactionEntity addExpense(ExpenseRequest request, Long messOwnerId) {
         TransactionKind kind = "BAZAR".equalsIgnoreCase(request.kind())
                 ? TransactionKind.BAZAR
                 : TransactionKind.OTHER_EXPENSE;
@@ -213,20 +224,26 @@ public class MealAccountService implements MealManageable {
             throw failAmount("Expense must be greater than zero");
         }
         TransactionEntity tx = new TransactionEntity(kind, request.date(), request.amount());
+        tx.setMessOwnerId(messOwnerId);
         tx.setCategory(request.category());
         tx.setCounterparty(request.marketOrVendor());
         tx.setNote(request.note());
         return transactionRepository.save(tx);
     }
 
-    public void deleteTransaction(Long id) {
-        transactionRepository.deleteById(id);
+    public void deleteTransaction(Long id, Long messOwnerId) {
+        TransactionEntity tx = transactionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("No transaction with id " + id));
+        if (!messOwnerId.equals(tx.getMessOwnerId())) {
+            throw new IllegalArgumentException("That entry belongs to another mess");
+        }
+        transactionRepository.delete(tx);
     }
 
     @Transactional(readOnly = true)
-    public List<TransactionEntity> transactionsInMonth(YearMonth month) {
-        return transactionRepository.findByTxDateBetweenOrderByTxDateDescIdDesc(
-                month.atDay(1), month.atEndOfMonth());
+    public List<TransactionEntity> transactionsInMonth(YearMonth month, Long messOwnerId) {
+        return transactionRepository.findByMessOwnerIdAndTxDateBetweenOrderByTxDateDescIdDesc(
+                messOwnerId, month.atDay(1), month.atEndOfMonth());
     }
 
     @Transactional(readOnly = true)
@@ -237,30 +254,32 @@ public class MealAccountService implements MealManageable {
     // ==================================================================
     // Rate and balances
     // ==================================================================
-    public BigDecimal totalDeposit(YearMonth month) {
-        return transactionRepository.sumByKindBetween(TransactionKind.DEPOSIT, month.atDay(1), month.atEndOfMonth());
+    public BigDecimal totalDeposit(YearMonth month, Long messOwnerId) {
+        return transactionRepository.sumByKindBetween(messOwnerId, TransactionKind.DEPOSIT,
+                month.atDay(1), month.atEndOfMonth());
     }
 
-    public BigDecimal totalBazar(YearMonth month) {
-        return transactionRepository.sumByKindBetween(TransactionKind.BAZAR, month.atDay(1), month.atEndOfMonth());
+    public BigDecimal totalBazar(YearMonth month, Long messOwnerId) {
+        return transactionRepository.sumByKindBetween(messOwnerId, TransactionKind.BAZAR,
+                month.atDay(1), month.atEndOfMonth());
     }
 
-    public BigDecimal totalOtherExpense(YearMonth month) {
-        return transactionRepository.sumByKindBetween(TransactionKind.OTHER_EXPENSE, month.atDay(1),
-                month.atEndOfMonth());
+    public BigDecimal totalOtherExpense(YearMonth month, Long messOwnerId) {
+        return transactionRepository.sumByKindBetween(messOwnerId, TransactionKind.OTHER_EXPENSE,
+                month.atDay(1), month.atEndOfMonth());
     }
 
-    public BigDecimal totalExpense(YearMonth month) {
-        return totalBazar(month).add(totalOtherExpense(month));
+    public BigDecimal totalExpense(YearMonth month, Long messOwnerId) {
+        return totalBazar(month, messOwnerId).add(totalOtherExpense(month, messOwnerId));
     }
 
     /**
      * mealRate = total expense / total meals (delegates to the pure Java
      * calculator).
      */
-    public BigDecimal currentMealRate(YearMonth month) {
-        return MealCalculator.calculateMealRate(MoneyUtils.toMoney(totalExpense(month)),
-                totalMealsInMonth(month)).getAmount();
+    public BigDecimal currentMealRate(YearMonth month, Long messOwnerId) {
+        return MealCalculator.calculateMealRate(MoneyUtils.toMoney(totalExpense(month, messOwnerId)),
+                totalMealsInMonth(month, messOwnerId)).getAmount();
     }
 
     // ==================================================================
@@ -272,6 +291,13 @@ public class MealAccountService implements MealManageable {
         }
         if (date.isAfter(LocalDate.now())) {
             throw failMeal("You cannot record meals for a future date (" + date + ")");
+        }
+    }
+
+    /** A manager may only touch members of their own mess. */
+    private void requireSameMess(UserEntity member, Long messOwnerId) {
+        if (messOwnerId == null || !messOwnerId.equals(member.getMessOwnerId())) {
+            throw new IllegalArgumentException("That member belongs to another mess");
         }
     }
 

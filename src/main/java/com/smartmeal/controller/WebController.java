@@ -9,6 +9,7 @@ import com.smartmeal.service.AuthService;
 import com.smartmeal.service.MealAccountService;
 import com.smartmeal.service.PdfReportService;
 import com.smartmeal.service.MonthSupport;
+import com.smartmeal.service.RegistrationService;
 import com.smartmeal.service.ReportService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,13 +55,15 @@ public class WebController {
     private final MealAccountService meals;
     private final ReportService reports;
     private final PdfReportService pdfReports;
+    private final RegistrationService registrations;
 
     public WebController(AuthService auth, MealAccountService meals, ReportService reports,
-            PdfReportService pdfReports) {
+            PdfReportService pdfReports, RegistrationService registrations) {
         this.auth = auth;
         this.meals = meals;
         this.reports = reports;
         this.pdfReports = pdfReports;
+        this.registrations = registrations;
     }
 
     // ==================================================================
@@ -90,6 +93,8 @@ public class WebController {
             session.setAttribute(SessionUser.ROLE_TAG, user.roleTag());
             session.setAttribute(SessionUser.ADMIN_LEVEL, user.adminLevel());
             session.setAttribute(SessionUser.DASHBOARD_TITLE, user.dashboardTitle());
+            session.setAttribute(SessionUser.MESS_OWNER_ID, user.messOwnerId());
+            session.setAttribute(SessionUser.SUPER_ADMIN, user.superAdmin());
             return "redirect:/dashboard";
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -101,6 +106,77 @@ public class WebController {
     public String logout(HttpSession session) {
         session.invalidate();
         return "redirect:/login?logout";
+    }
+
+    // ==================================================================
+    // Register as Meal Manager (public) + super-admin approval
+    // ==================================================================
+
+    @GetMapping("/register")
+    public String registerPage(HttpSession session) {
+        return SessionUser.isLoggedIn(session) ? "redirect:/dashboard" : "register";
+    }
+
+    @PostMapping("/register")
+    public String register(@RequestParam String fullName, @RequestParam String username,
+            @RequestParam String password, @RequestParam String confirmPassword,
+            @RequestParam(required = false) String phone,
+            @RequestParam(required = false) String messName,
+            RedirectAttributes flash) {
+        try {
+            if (!password.equals(confirmPassword)) {
+                throw new IllegalArgumentException("Password and confirmation do not match");
+            }
+            registrations.register(fullName, username, password, phone, messName);
+            flash.addFlashAttribute("success",
+                    "Registration submitted. Your account will be activated after admin approval.");
+            return "redirect:/login";
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/register";
+        }
+    }
+
+    /** Super admin only: pending meal-manager applications. */
+    @GetMapping("/admin/registrations")
+    public String registrationRequests(HttpSession session, Model model) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        model.addAttribute("activePage", "registrations");
+        model.addAttribute("requests", registrations.pendingRequests());
+        return "admin/registrations";
+    }
+
+    @PostMapping("/admin/registrations/{id}/approve")
+    public String approveRegistration(@PathVariable Long id, HttpSession session,
+            RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            var manager = registrations.approve(id);
+            flash.addFlashAttribute("success", "Approved. " + manager.getFullName()
+                    + " can now sign in as a meal manager with their own empty mess.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/registrations";
+    }
+
+    @PostMapping("/admin/registrations/{id}/reject")
+    public String rejectRegistration(@PathVariable Long id, HttpSession session,
+            RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            registrations.reject(id);
+            flash.addFlashAttribute("success", "Registration request rejected and removed.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/registrations";
     }
 
     // ==================================================================
@@ -145,7 +221,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            auth.resetPassword(memberId, newPassword);
+            auth.resetPassword(memberId, newPassword, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success",
                     "Password reset. Share the new password with the member securely.");
         } catch (RuntimeException ex) {
@@ -168,7 +244,7 @@ public class WebController {
             return "redirect:/login";
         }
         if (SessionUser.isAdmin(session)) {
-            loadAdminDashboard(month, model);
+            loadAdminDashboard(month, session, model);
             return "admin/dashboard";
         }
         loadMemberDashboard(month, session, model);
@@ -184,18 +260,19 @@ public class WebController {
         if (!adminOnly(session)) {
             return "redirect:/dashboard";
         }
-        loadAdminDashboard(month, model);
+        loadAdminDashboard(month, session, model);
         return "admin/dashboard";
     }
 
-    private void loadAdminDashboard(String month, Model model) {
+    private void loadAdminDashboard(String month, HttpSession session, Model model) {
         String selectedMonth = normalizeMonth(month);
+        Long messId = SessionUser.messOwnerId(session);
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("month", selectedMonth);
-        model.addAttribute("report", reports.monthlyReport(selectedMonth));
-        model.addAttribute("members", auth.listMembers(selectedMonth));
-        model.addAttribute("todayMeals", meals.todayMeals());
-        var latest = reports.transactions(selectedMonth, null);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth, messId));
+        model.addAttribute("members", auth.listMembers(selectedMonth, messId));
+        model.addAttribute("todayMeals", meals.todayMeals(messId));
+        var latest = reports.transactions(selectedMonth, null, messId);
         model.addAttribute("transactions", latest);
         model.addAttribute("recentTransactions", latest.stream().limit(8).toList());
     }
@@ -219,7 +296,7 @@ public class WebController {
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("dash", data);
-        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        model.addAttribute("report", reports.monthlyReport(selectedMonth, SessionUser.messOwnerId(session)));
     }
 
     // ==================================================================
@@ -235,8 +312,9 @@ public class WebController {
         String selectedMonth = normalizeMonth(month);
         model.addAttribute("activePage", "balances");
         model.addAttribute("month", selectedMonth);
-        model.addAttribute("report", reports.monthlyReport(selectedMonth));
-        model.addAttribute("members", auth.listMembers(selectedMonth));
+        Long messId = SessionUser.messOwnerId(session);
+        model.addAttribute("report", reports.monthlyReport(selectedMonth, messId));
+        model.addAttribute("members", auth.listMembers(selectedMonth, messId));
         return "balances";
     }
 
@@ -253,6 +331,18 @@ public class WebController {
         if (!SessionUser.isAdmin(session) && !memberId.equals(SessionUser.id(session))) {
             model.addAttribute("message", "You can only view your own balance.");
             return "error/403";
+        }
+        if (SessionUser.isAdmin(session) && !memberId.equals(SessionUser.id(session))) {
+            try {
+                var target = auth.requireEntity(memberId);
+                if (!SessionUser.messOwnerId(session).equals(target.getMessOwnerId())) {
+                    model.addAttribute("message", "That member belongs to another mess.");
+                    return "error/403";
+                }
+            } catch (RuntimeException ex) {
+                model.addAttribute("message", ex.getMessage());
+                return "error/404";
+            }
         }
         String selectedMonth = normalizeMonth(month);
         DashboardResponse data;
@@ -295,7 +385,7 @@ public class WebController {
         String selectedMonth = normalizeMonth(month);
         model.addAttribute("activePage", "members");
         model.addAttribute("month", selectedMonth);
-        model.addAttribute("members", auth.listMembers(selectedMonth));
+        model.addAttribute("members", auth.listMembers(selectedMonth, SessionUser.messOwnerId(session)));
         return "members";
     }
 
@@ -309,7 +399,8 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            auth.createMember(new MemberRequest(username, password, fullName, phone, roomNo, role));
+            auth.createMember(new MemberRequest(username, password, fullName, phone, roomNo, role),
+                    SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Member '" + fullName + "' added successfully.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -326,7 +417,7 @@ public class WebController {
             // the target's own role (not the session's) decides the redirect:
             // after deactivation the old session must not be trusted
             boolean self = id.equals(SessionUser.id(session));
-            auth.deactivateMember(id);
+            auth.deactivateMember(id, SessionUser.messOwnerId(session));
             if (self) {
                 session.invalidate();
                 return "redirect:/login?deactivated";
@@ -345,7 +436,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            auth.activateMember(id);
+            auth.activateMember(id, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Member reactivated. They can sign in again.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -368,10 +459,11 @@ public class WebController {
         model.addAttribute("month", selectedMonth);
         model.addAttribute("admin", admin);
         if (admin) {
-            model.addAttribute("members", auth.listMembers(selectedMonth));
-            model.addAttribute("mealRows", meals.listMeals(selectedMonth, null));
+            model.addAttribute("members", auth.listMembers(selectedMonth, SessionUser.messOwnerId(session)));
+            model.addAttribute("mealRows", meals.listMeals(selectedMonth, null, SessionUser.messOwnerId(session)));
         } else {
-            model.addAttribute("mealRows", meals.listMeals(selectedMonth, SessionUser.id(session)));
+            model.addAttribute("mealRows",
+                    meals.listMeals(selectedMonth, SessionUser.id(session), SessionUser.messOwnerId(session)));
         }
         model.addAttribute("today", LocalDate.now());
         return "meals";
@@ -391,7 +483,8 @@ public class WebController {
             return "redirect:/meals";
         }
         try {
-            meals.saveMeal(new MealRequest(memberId, date, breakfast, lunch, dinner, note));
+            meals.saveMeal(new MealRequest(memberId, date, breakfast, lunch, dinner, note),
+                    SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Meal record saved.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -406,7 +499,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            meals.deleteMeal(id);
+            meals.deleteMeal(id, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Meal record deleted.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -428,10 +521,11 @@ public class WebController {
         model.addAttribute("activePage", "deposits");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("admin", admin);
-        model.addAttribute("report", reports.monthlyReport(selectedMonth));
+        model.addAttribute("report", reports.monthlyReport(selectedMonth, SessionUser.messOwnerId(session)));
         if (admin) {
-            model.addAttribute("members", auth.listMembers(selectedMonth));
-            model.addAttribute("deposits", reports.transactions(selectedMonth, null).stream()
+            model.addAttribute("members", auth.listMembers(selectedMonth, SessionUser.messOwnerId(session)));
+            model.addAttribute("deposits",
+                    reports.transactions(selectedMonth, null, SessionUser.messOwnerId(session)).stream()
                     .filter(t -> "DEPOSIT".equals(t.type())).toList());
         }
         return "deposits";
@@ -445,7 +539,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            meals.addDeposit(memberId, date, amount, paymentMethod, note);
+            meals.addDeposit(memberId, date, amount, paymentMethod, note, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Deposit recorded.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -461,7 +555,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            meals.deleteTransaction(id);
+            meals.deleteTransaction(id, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Deposit entry deleted.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -483,8 +577,9 @@ public class WebController {
         model.addAttribute("activePage", "expenses");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("admin", admin);
-        model.addAttribute("report", reports.monthlyReport(selectedMonth));
-        model.addAttribute("expenses", reports.transactions(selectedMonth, null).stream()
+        model.addAttribute("report", reports.monthlyReport(selectedMonth, SessionUser.messOwnerId(session)));
+        model.addAttribute("expenses",
+                reports.transactions(selectedMonth, null, SessionUser.messOwnerId(session)).stream()
                 .filter(t -> !"DEPOSIT".equals(t.type())).toList());
         return "expenses";
     }
@@ -497,7 +592,8 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            meals.addExpense(new ExpenseRequest(kind, date, amount, category, vendor, note));
+            meals.addExpense(new ExpenseRequest(kind, date, amount, category, vendor, note),
+                    SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Expense recorded.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -513,7 +609,7 @@ public class WebController {
             return "redirect:/dashboard";
         }
         try {
-            meals.deleteTransaction(id);
+            meals.deleteTransaction(id, SessionUser.messOwnerId(session));
             flash.addFlashAttribute("success", "Expense entry deleted.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -531,7 +627,7 @@ public class WebController {
             return "redirect:/login";
         }
         String selectedMonth = normalizeMonth(month);
-        ReportResponse report = reports.monthlyReport(selectedMonth);
+        ReportResponse report = reports.monthlyReport(selectedMonth, SessionUser.messOwnerId(session));
         model.addAttribute("activePage", "reports");
         model.addAttribute("month", selectedMonth);
         model.addAttribute("report", report);
@@ -554,7 +650,7 @@ public class WebController {
                     .header(HttpHeaders.LOCATION, "/login").build();
         }
         String selectedMonth = normalizeMonth(month);
-        String body = reports.monthlyReportText(selectedMonth);
+        String body = reports.monthlyReportText(selectedMonth, SessionUser.messOwnerId(session));
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
@@ -571,7 +667,7 @@ public class WebController {
                     .header(HttpHeaders.LOCATION, "/login").build();
         }
         String selectedMonth = normalizeMonth(month);
-        byte[] pdf = pdfReports.monthlyReportPdf(selectedMonth);
+        byte[] pdf = pdfReports.monthlyReportPdf(selectedMonth, SessionUser.messOwnerId(session));
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,

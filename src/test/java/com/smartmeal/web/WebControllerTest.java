@@ -290,9 +290,9 @@ class WebControllerTest {
                 Cookie[] admin = loginAs("admin", "admin123");
                 long sakibId = userIdOf(admin, "sakib");
 
-                mvc.perform(patch("/api/members/" + sakibId + "/deactivate"))
+                mvc.perform(patch("/api/members/" + sakibId + "/deactivate").cookie(admin))
                                 .andExpect(status().isOk());
-                mvc.perform(patch("/api/members/" + sakibId + "/activate"))
+                mvc.perform(patch("/api/members/" + sakibId + "/activate").cookie(admin))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("reactivated")));
 
@@ -527,7 +527,8 @@ class WebControllerTest {
 
         @Test
         void restErrorsStayJson() throws Exception {
-                mvc.perform(get("/api/members/9999"))
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(get("/api/members/9999").cookie(admin))
                                 .andExpect(status().isNotFound())
                                 .andExpect(content().contentTypeCompatibleWith("application/json"))
                                 .andExpect(jsonPath("$.status").value(404));
@@ -763,5 +764,152 @@ class WebControllerTest {
                 org.junit.jupiter.api.Assertions.assertTrue(pdf.length > 1000);
                 org.junit.jupiter.api.Assertions.assertEquals("%PDF",
                                 new String(pdf, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        }
+
+        // ------------------------------------------------------------------
+        // multi-manager: registration, approval, mess isolation
+        // ------------------------------------------------------------------
+
+        /** Registers a manager applicant and returns the pending request id. */
+        private long registerApplicant(Cookie[] admin, String username, String fullName) throws Exception {
+                mvc.perform(post("/register")
+                                .param("fullName", fullName)
+                                .param("username", username)
+                                .param("password", "manager-pass-1")
+                                .param("confirmPassword", "manager-pass-1")
+                                .param("phone", "01712345678")
+                                .param("messName", fullName + " Mess"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("success"));
+                String page = mvc.perform(get("/admin/registrations").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString(username)))
+                                .andReturn().getResponse().getContentAsString();
+                String marker = "/admin/registrations/";
+                int at = page.indexOf(marker);
+                int end = at + marker.length();
+                while (end < page.length() && Character.isDigit(page.charAt(end))) {
+                        end++;
+                }
+                return Long.parseLong(page.substring(at + marker.length(), end));
+        }
+
+        @Test
+        void managerCannotLoginBeforeApprovalAndGetsEmptyMessAfter() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "newmanager1", "New Manager One");
+
+                // not approved yet: sign-in must fail
+                mvc.perform(post("/login")
+                                .param("username", "newmanager1")
+                                .param("password", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("error"));
+
+                // duplicate username cannot register again
+                mvc.perform(post("/register")
+                                .param("fullName", "Copy Cat")
+                                .param("username", "newmanager1")
+                                .param("password", "manager-pass-1")
+                                .param("confirmPassword", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/register"))
+                                .andExpect(flash().attributeExists("error"));
+
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(redirectedUrl("/admin/registrations"))
+                                .andExpect(flash().attributeExists("success"));
+
+                // now the manager signs in to a brand-new empty mess
+                Cookie[] manager = loginAs("newmanager1", "manager-pass-1");
+                mvc.perform(get("/dashboard").cookie(manager))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("admin/dashboard"));
+                String membersPage = mvc.perform(get("/members").cookie(manager))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(membersPage.contains("Rafiul Islam"),
+                        "new manager must not see the super admin's members");
+                org.junit.jupiter.api.Assertions.assertFalse(membersPage.contains("Nusrat Jahan"),
+                        "new manager must not see the super admin's members");
+                String reportPage = mvc.perform(get("/reports").cookie(manager))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(reportPage.contains("Rafiul Islam"),
+                        "new manager's report must not contain another mess's members");
+        }
+
+        @Test
+        void managersCannotSeeOrTouchEachOthersMess() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long rafiId = userIdOf(admin, "rafi");
+                long requestId = registerApplicant(admin, "newmanager2", "New Manager Two");
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+                Cookie[] manager = loginAs("newmanager2", "manager-pass-1");
+
+                // manager adds a member to their own mess
+                mvc.perform(post("/members").cookie(manager)
+                                .param("username", "manager2member")
+                                .param("password", "member-pass-1")
+                                .param("fullName", "Manager Two Member")
+                                .param("role", "MEMBER"))
+                                .andExpect(flash().attributeExists("success"));
+
+                // super admin does not see that member; manager does
+                String adminMembers = mvc.perform(get("/members").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(adminMembers.contains("Manager Two Member"),
+                        "super admin's member list must not contain another mess's member");
+                String managerMembers = mvc.perform(get("/members").cookie(manager))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(managerMembers.contains("Manager Two Member"));
+
+                // manager cannot open the balance of the super admin's member
+                mvc.perform(get("/balance/" + rafiId).cookie(manager))
+                                .andExpect(view().name("error/403"));
+
+                // manager cannot record meals or deposits for another mess's member
+                mvc.perform(post("/meals").cookie(manager)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2026-01-05")
+                                .param("lunch", "1"))
+                                .andExpect(flash().attributeExists("error"));
+                mvc.perform(post("/deposits").cookie(manager)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("date", "2026-01-05")
+                                .param("amount", "500"))
+                                .andExpect(flash().attributeExists("error"));
+
+                // manager cannot reset another mess member's password
+                mvc.perform(post("/members/reset-password").cookie(manager)
+                                .param("memberId", String.valueOf(rafiId))
+                                .param("newPassword", "hacked-pass-1"))
+                                .andExpect(flash().attributeExists("error"));
+
+                // only the super admin sees the approval panel
+                mvc.perform(get("/admin/registrations").cookie(manager))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/dashboard"));
+        }
+
+        @Test
+        void rejectedRegistrationIsRemovedAndCannotLogin() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "rejectedmanager", "Rejected Manager");
+
+                mvc.perform(post("/admin/registrations/" + requestId + "/reject").cookie(admin))
+                                .andExpect(redirectedUrl("/admin/registrations"))
+                                .andExpect(flash().attributeExists("success"));
+
+                String page = mvc.perform(get("/admin/registrations").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertFalse(page.contains("rejectedmanager"),
+                        "rejected application must be gone");
+                mvc.perform(post("/login")
+                                .param("username", "rejectedmanager")
+                                .param("password", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("error"));
         }
 }

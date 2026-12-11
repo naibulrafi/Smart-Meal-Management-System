@@ -7,6 +7,7 @@ import com.smartmeal.dto.TransactionResponse;
 import com.smartmeal.entity.TransactionEntity;
 import com.smartmeal.service.MealAccountService;
 import com.smartmeal.service.ReportService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -39,27 +40,29 @@ public class MoneyController {
 
     @PostMapping("/deposits")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransactionResponse addDeposit(@Valid @RequestBody DepositRequest request) {
+    public TransactionResponse addDeposit(@Valid @RequestBody DepositRequest request, HttpSession session) {
         TransactionEntity saved = accountService.addDeposit(request.memberId(), request.date(),
-                request.amount(), request.paymentMethod(), request.note());
+                request.amount(), request.paymentMethod(), request.note(),
+                SessionUser.requireMessOwnerId(session));
         return reportService.toTransactionResponse(saved, null);
     }
 
     @PostMapping("/expenses")
     @ResponseStatus(HttpStatus.CREATED)
-    public TransactionResponse addExpense(@Valid @RequestBody ExpenseRequest request) {
-        return reportService.toTransactionResponse(accountService.addExpense(request), null);
+    public TransactionResponse addExpense(@Valid @RequestBody ExpenseRequest request, HttpSession session) {
+        return reportService.toTransactionResponse(
+                accountService.addExpense(request, SessionUser.requireMessOwnerId(session)), null);
     }
 
     @GetMapping("/transactions")
     public List<TransactionResponse> transactions(@RequestParam(required = false) String month,
-            @RequestParam(required = false) Long memberId) {
-        return reportService.transactions(month, memberId);
+            @RequestParam(required = false) Long memberId, HttpSession session) {
+        return reportService.transactions(month, memberId, SessionUser.requireMessOwnerId(session));
     }
 
     @DeleteMapping("/transactions/{id}")
-    public ActionResult delete(@PathVariable Long id) {
-        accountService.deleteTransaction(id);
+    public ActionResult delete(@PathVariable Long id, HttpSession session) {
+        accountService.deleteTransaction(id, SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Transaction deleted", 1);
     }
 }

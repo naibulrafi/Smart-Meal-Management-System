@@ -4,6 +4,7 @@ import com.smartmeal.dto.ActionResult;
 import com.smartmeal.dto.MemberRequest;
 import com.smartmeal.dto.UserResponse;
 import com.smartmeal.service.AuthService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -35,47 +36,50 @@ public class MemberController {
     }
 
     @GetMapping
-    public List<UserResponse> list(@RequestParam(required = false) String month) {
-        return authService.listMembers(month);
+    public List<UserResponse> list(@RequestParam(required = false) String month, HttpSession session) {
+        return authService.listMembers(month, SessionUser.requireMessOwnerId(session));
     }
 
     @GetMapping("/{id}")
-    public UserResponse get(@PathVariable Long id, @RequestParam(required = false) String month) {
-        return authService.getMember(id, month);
+    public UserResponse get(@PathVariable Long id, @RequestParam(required = false) String month,
+            HttpSession session) {
+        return authService.getMember(id, month, SessionUser.requireMessOwnerId(session));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse create(@Valid @RequestBody MemberRequest request) {
-        return authService.createMember(request);
+    public UserResponse create(@Valid @RequestBody MemberRequest request, HttpSession session) {
+        return authService.createMember(request, SessionUser.requireMessOwnerId(session));
     }
 
     @PutMapping("/{id}")
-    public UserResponse update(@PathVariable Long id, @Valid @RequestBody MemberRequest request) {
-        return authService.updateMember(id, request);
+    public UserResponse update(@PathVariable Long id, @Valid @RequestBody MemberRequest request,
+            HttpSession session) {
+        return authService.updateMember(id, request, SessionUser.requireMessOwnerId(session));
     }
 
     @DeleteMapping("/{id}")
-    public ActionResult delete(@PathVariable Long id) {
-        authService.deleteMember(id);
+    public ActionResult delete(@PathVariable Long id, HttpSession session) {
+        authService.deleteMember(id, SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Member deleted", 1);
     }
 
     @PatchMapping("/{id}/deactivate")
-    public ActionResult deactivate(@PathVariable Long id) {
-        authService.deactivateMember(id);
+    public ActionResult deactivate(@PathVariable Long id, HttpSession session) {
+        authService.deactivateMember(id, SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Member deactivated (history kept)", 1);
     }
 
     @PatchMapping("/{id}/activate")
-    public ActionResult activate(@PathVariable Long id) {
-        authService.activateMember(id);
+    public ActionResult activate(@PathVariable Long id, HttpSession session) {
+        authService.activateMember(id, SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Member reactivated", 1);
     }
 
     @PostMapping("/announce")
-    public ActionResult announce(@Valid @RequestBody com.smartmeal.dto.AnnouncementRequest request) {
-        int sent = authService.broadcast(request.message());
+    public ActionResult announce(@Valid @RequestBody com.smartmeal.dto.AnnouncementRequest request,
+            HttpSession session) {
+        int sent = authService.broadcast(request.message(), SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Announcement sent to " + sent + " members", sent);
     }
 }

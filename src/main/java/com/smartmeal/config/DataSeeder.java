@@ -72,16 +72,23 @@ public class DataSeeder {
                                     + "MEAL_BOOTSTRAP_ADMIN_PASSWORD (12 to 72 characters).");
                 }
                 System.out.println("[DataSeeder] creating the initial production administrator...");
-                user(users, bootstrapAdminUsername, bootstrapAdminPassword,
+                UserEntity admin = user(users, bootstrapAdminUsername, bootstrapAdminPassword,
                         bootstrapAdminFullName, "Meal Manager", UserRole.ADMIN);
+                admin.setMessOwnerId(admin.getId());
+                users.save(admin);
                 return;
             }
 
             System.out.println("[DataSeeder] inserting demo data...");
 
-            user(users, "admin", "admin123", "Mehedi Hasan", "CSE Hostel - Block B", UserRole.ADMIN);
+            UserEntity admin = user(users, "admin", "admin123", "Mehedi Hasan", "CSE Hostel - Block B",
+                    UserRole.ADMIN);
+            admin.setMessOwnerId(admin.getId());
+            users.save(admin);
+            Long messId = admin.getId();
             UserEntity manager = user(users, "manager", "member123", "Tanvir Ahmed", null, UserRole.MANAGER);
             manager.setRoomNo("A-101");
+            manager.setMessOwnerId(messId);
             users.save(manager);
 
             List<UserEntity> members = new ArrayList<>();
@@ -92,7 +99,12 @@ public class DataSeeder {
 
             UserEntity staff = user(users, "cook", "member123", "Abdul Karim", null, UserRole.STAFF);
             staff.setJobTitle("Head Cook");
+            staff.setMessOwnerId(messId);
             users.save(staff);
+            for (UserEntity m : members) {
+                m.setMessOwnerId(messId);
+                users.save(m);
+            }
 
             List<UserEntity> eaters = new ArrayList<>();
             eaters.add(manager);
@@ -108,7 +120,9 @@ public class DataSeeder {
                     int b = (i + day) % 4 == 0 ? 0 : 1;
                     int l = 1;
                     int d = (i * day) % 5 == 0 ? 0 : 1;
-                    meals.save(new MealEntity(m.getId(), start.plusDays(day - 1), b, l, d, "Regular"));
+                    MealEntity meal = new MealEntity(m.getId(), start.plusDays(day - 1), b, l, d, "Regular");
+                    meal.setMessOwnerId(messId);
+                    meals.save(meal);
                 }
             }
 
@@ -117,6 +131,7 @@ public class DataSeeder {
                 TransactionEntity deposit = new TransactionEntity(TransactionKind.DEPOSIT,
                         start.plusDays(4), BigDecimal.valueOf(3000 + i * 500L));
                 deposit.setMemberId(m.getId());
+                deposit.setMessOwnerId(messId);
                 deposit.setPaymentMethod(i % 2 == 0 ? "CASH" : "BKASH");
                 deposit.setNote("Monthly deposit");
                 transactions.save(deposit);
@@ -127,6 +142,7 @@ public class DataSeeder {
             for (int i = 0; i < amounts.length; i++) {
                 TransactionEntity bazar = new TransactionEntity(TransactionKind.BAZAR,
                         start.plusDays(i * 3), BigDecimal.valueOf(amounts[i]));
+                bazar.setMessOwnerId(messId);
                 bazar.setCategory("Groceries");
                 bazar.setCounterparty(markets[i % markets.length]);
                 bazar.setNote("Weekly bazar");
@@ -135,12 +151,14 @@ public class DataSeeder {
 
             TransactionEntity gas = new TransactionEntity(TransactionKind.OTHER_EXPENSE,
                     start.plusDays(2), BigDecimal.valueOf(350));
+            gas.setMessOwnerId(messId);
             gas.setCategory("Gas bill");
             gas.setCounterparty("Titas Gas");
             transactions.save(gas);
 
             TransactionEntity cook = new TransactionEntity(TransactionKind.OTHER_EXPENSE,
                     start.plusDays(10), BigDecimal.valueOf(600));
+            cook.setMessOwnerId(messId);
             cook.setCategory("Cook salary");
             cook.setCounterparty("Abdul Karim");
             transactions.save(cook);
@@ -148,7 +166,9 @@ public class DataSeeder {
             // a little data for the current month too
             LocalDate yesterday = LocalDate.now().minusDays(1);
             for (UserEntity m : eaters) {
-                meals.save(new MealEntity(m.getId(), yesterday, 1, 1, 1, "Regular"));
+                MealEntity meal = new MealEntity(m.getId(), yesterday, 1, 1, 1, "Regular");
+                meal.setMessOwnerId(messId);
+                meals.save(meal);
             }
 
             System.out.println("[DataSeeder] done. Login: admin/admin123 (ADMIN), rafi/member123 (MEMBER)");

@@ -3,6 +3,7 @@ package com.smartmeal.controller;
 import com.smartmeal.dto.DashboardResponse;
 import com.smartmeal.dto.ReportResponse;
 import com.smartmeal.service.ReportService;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,13 +27,13 @@ public class ReportController {
     }
 
     @GetMapping("/monthly")
-    public ReportResponse monthly(@RequestParam(required = false) String month) {
-        return reportService.monthlyReport(month);
+    public ReportResponse monthly(@RequestParam(required = false) String month, HttpSession session) {
+        return reportService.monthlyReport(month, SessionUser.requireMessOwnerId(session));
     }
 
     @GetMapping(value = "/monthly/text", produces = MediaType.TEXT_PLAIN_VALUE)
-    public String monthlyText(@RequestParam(required = false) String month) {
-        return reportService.monthlyReportText(month);
+    public String monthlyText(@RequestParam(required = false) String month, HttpSession session) {
+        return reportService.monthlyReportText(month, SessionUser.requireMessOwnerId(session));
     }
 
     @GetMapping("/dashboard/{memberId}")

@@ -42,8 +42,8 @@ public class PdfReportService {
     }
 
     /** Builds the PDF for one month ("2026-12", or null for the current month). */
-    public byte[] monthlyReportPdf(String monthText) {
-        ReportResponse report = reportService.monthlyReport(monthText);
+    public byte[] monthlyReportPdf(String monthText, Long messOwnerId) {
+        ReportResponse report = reportService.monthlyReport(monthText, messOwnerId);
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Document document = new Document(PageSize.A4, 36, 36, 36, 36);
             PdfWriter.getInstance(document, out);

@@ -47,6 +47,14 @@ public class UserEntity {
     @Column(length = 30)
     private String jobTitle; // STAFF only
 
+    /**
+     * Which mess this account belongs to: the user id of the mess owner
+     * (super admin or an approved manager). The owner themself also carries
+     * their own id here. Null only on legacy rows before the startup
+     * backfill assigns them to the super admin's mess.
+     */
+    private Long messOwnerId;
+
     private boolean active = true;
 
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -121,6 +129,14 @@ public class UserEntity {
 
     public void setJobTitle(String jobTitle) {
         this.jobTitle = jobTitle;
+    }
+
+    public Long getMessOwnerId() {
+        return messOwnerId;
+    }
+
+    public void setMessOwnerId(Long messOwnerId) {
+        this.messOwnerId = messOwnerId;
     }
 
     public boolean isActive() {

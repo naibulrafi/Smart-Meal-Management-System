@@ -9,21 +9,26 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-/** Data access for the daily meal book. */
+/** Data access for the daily meal book, scoped per mess. */
 public interface MealRepository extends JpaRepository<MealEntity, Long> {
 
         Optional<MealEntity> findByMemberIdAndMealDate(Long memberId, LocalDate mealDate);
 
         List<MealEntity> findByMemberIdOrderByMealDateDesc(Long memberId);
 
-        List<MealEntity> findByMealDateBetweenOrderByMealDateAscMemberIdAsc(LocalDate from, LocalDate to);
+        List<MealEntity> findByMessOwnerIdAndMealDateBetweenOrderByMealDateAscMemberIdAsc(
+                        Long messOwnerId, LocalDate from, LocalDate to);
 
         int deleteByMemberId(Long memberId);
 
-        /** Total meals of the whole mess in a period (JPQL, not native SQL). */
+        /** Legacy rows that still need a mess assigned (startup backfill). */
+        List<MealEntity> findByMessOwnerIdIsNull();
+
+        /** Total meals of ONE mess in a period (JPQL, not native SQL). */
         @Query("select coalesce(sum(m.breakfast + m.lunch + m.dinner), 0) from MealEntity m "
-                        + "where m.mealDate between :from and :to")
-        long sumMealsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+                        + "where m.messOwnerId = :messOwnerId and m.mealDate between :from and :to")
+        long sumMealsBetween(@Param("messOwnerId") Long messOwnerId,
+                        @Param("from") LocalDate from, @Param("to") LocalDate to);
 
         /** Total meals of ONE member in a period. */
         @Query("select coalesce(sum(m.breakfast + m.lunch + m.dinner), 0) from MealEntity m "

@@ -47,7 +47,9 @@ class DeleteIntegrityTest {
 
         @Test
         void deletedMealLeavesListAndReport() {
-                Long mimId = users.findByUsernameIgnoreCase("mim").orElseThrow().getId();
+                var mim = users.findByUsernameIgnoreCase("mim").orElseThrow();
+                Long mimId = mim.getId();
+                Long messId = mim.getMessOwnerId();
                 String month = YearMonth.now().toString();
 
                 // find an empty day in this month (the seeder fills days 1-20 and yesterday)
@@ -61,28 +63,30 @@ class DeleteIntegrityTest {
                 }
                 assumeTrue(day != null, "no empty day left in this month");
 
-                long reportMealsBefore = row(reports.monthlyReport(month), mimId).meals();
-                MealResponse saved = meals.saveMeal(new MealRequest(mimId, day, 1, 1, 1, "watch"));
-                assertEquals(reportMealsBefore + 3, row(reports.monthlyReport(month), mimId).meals(),
+                long reportMealsBefore = row(reports.monthlyReport(month, messId), mimId).meals();
+                MealResponse saved = meals.saveMeal(new MealRequest(mimId, day, 1, 1, 1, "watch"), messId);
+                assertEquals(reportMealsBefore + 3, row(reports.monthlyReport(month, messId), mimId).meals(),
                         "saved meal must be counted");
 
-                meals.deleteMeal(saved.id());
+                meals.deleteMeal(saved.id(), messId);
 
-                long stillListed = meals.listMeals(month, mimId).stream()
+                long stillListed = meals.listMeals(month, mimId, messId).stream()
                                 .filter(r -> r.id().equals(saved.id())).count();
                 assertEquals(0, stillListed, "deleted meal must not be listed");
-                assertEquals(reportMealsBefore, row(reports.monthlyReport(month), mimId).meals(),
+                assertEquals(reportMealsBefore, row(reports.monthlyReport(month, messId), mimId).meals(),
                                 "deleted meal must not stay in the report");
         }
 
         @Test
         void deletingMemberRemovesMealsAndTransactions() {
-                Long sakibId = users.findByUsernameIgnoreCase("sakib").orElseThrow().getId();
+                var sakib = users.findByUsernameIgnoreCase("sakib").orElseThrow();
+                Long sakibId = sakib.getId();
+                Long messId = sakib.getMessOwnerId();
                 YearMonth month = YearMonth.now();
                 assertTrue(mealRepository.sumMealsOfMemberBetween(sakibId, month.atDay(1), month.atEndOfMonth()) > 0,
                                 "seed data should give the member meals");
 
-                auth.deleteMember(sakibId);
+                auth.deleteMember(sakibId, messId);
 
                 assertFalse(users.findById(sakibId).isPresent(), "member row is gone");
                 assertEquals(0, mealRepository.sumMealsOfMemberBetween(sakibId, month.atDay(1), month.atEndOfMonth()),
@@ -90,7 +94,7 @@ class DeleteIntegrityTest {
                 assertEquals(0, transactions.findAll().stream()
                                 .filter(t -> sakibId.equals(t.getMemberId())).count(),
                                 "no orphan transactions may remain");
-                assertTrue(reports.monthlyReport(month.toString()).members().stream()
+                assertTrue(reports.monthlyReport(month.toString(), messId).members().stream()
                                 .noneMatch(r -> r.memberId().equals(sakibId)), "deleted member is out of the report");
         }
 

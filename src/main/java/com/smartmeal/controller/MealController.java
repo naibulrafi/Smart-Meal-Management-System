@@ -4,6 +4,7 @@ import com.smartmeal.dto.ActionResult;
 import com.smartmeal.dto.MealRequest;
 import com.smartmeal.dto.MealResponse;
 import com.smartmeal.service.MealAccountService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -32,24 +33,24 @@ public class MealController {
 
     @GetMapping
     public List<MealResponse> list(@RequestParam(required = false) String month,
-            @RequestParam(required = false) Long memberId) {
-        return mealAccountService.listMeals(month, memberId);
+            @RequestParam(required = false) Long memberId, HttpSession session) {
+        return mealAccountService.listMeals(month, memberId, SessionUser.requireMessOwnerId(session));
     }
 
     @GetMapping("/today")
-    public List<MealResponse> today() {
-        return mealAccountService.todayMeals();
+    public List<MealResponse> today(HttpSession session) {
+        return mealAccountService.todayMeals(SessionUser.requireMessOwnerId(session));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public MealResponse save(@Valid @RequestBody MealRequest request) {
-        return mealAccountService.saveMeal(request);
+    public MealResponse save(@Valid @RequestBody MealRequest request, HttpSession session) {
+        return mealAccountService.saveMeal(request, SessionUser.requireMessOwnerId(session));
     }
 
     @DeleteMapping("/{id}")
-    public ActionResult delete(@PathVariable Long id) {
-        mealAccountService.deleteMeal(id);
+    public ActionResult delete(@PathVariable Long id, HttpSession session) {
+        mealAccountService.deleteMeal(id, SessionUser.requireMessOwnerId(session));
         return ActionResult.done("Meal record deleted", 1);
     }
 }

@@ -83,6 +83,7 @@ public class AuthService {
             userRepository.save(entity);
         }
         User user = mapper.toDomain(entity);
+        Long messOwnerId = entity.getMessOwnerId() != null ? entity.getMessOwnerId() : entity.getId();
         return new LoginResponse(
                 user.getId(),
                 user.getUsername(),
@@ -91,7 +92,9 @@ public class AuthService {
                 user.getRole(),
                 user.getDashboardTitle(),
                 user.describePermissions(),
-                user.isAdminLevel());
+                user.isAdminLevel(),
+                messOwnerId,
+                entity.getRole() == UserRole.ADMIN);
     }
 
     /** Kept to show how the checked exception would be handled explicitly. */
@@ -112,22 +115,24 @@ public class AuthService {
     // Member management (admin)
     // ------------------------------------------------------------------
     @Transactional(readOnly = true)
-    public List<UserResponse> listMembers(String month) {
+    public List<UserResponse> listMembers(String month, Long messOwnerId) {
         java.time.YearMonth ym = MonthSupport.parse(month);
         List<UserResponse> result = new ArrayList<>();
-        for (UserEntity entity : userRepository.findAllByOrderByRoleAscFullNameAsc()) {
+        for (UserEntity entity : userRepository.findByMessOwnerIdOrderByRoleAscFullNameAsc(messOwnerId)) {
             result.add(toResponse(entity, ym));
         }
         return result;
     }
 
     @Transactional(readOnly = true)
-    public UserResponse getMember(Long id, String month) {
-        return toResponse(requireEntity(id), MonthSupport.parse(month));
+    public UserResponse getMember(Long id, String month, Long messOwnerId) {
+        UserEntity entity = requireEntity(id);
+        requireSameMess(entity, messOwnerId);
+        return toResponse(entity, MonthSupport.parse(month));
     }
 
     /** Creates a member or manager account. */
-    public UserResponse createMember(MemberRequest request) {
+    public UserResponse createMember(MemberRequest request, Long messOwnerId) {
         if (userRepository.existsByUsernameIgnoreCase(request.username())) {
             try {
                 throw new DuplicateUserException(request.username());
@@ -149,13 +154,16 @@ public class AuthService {
                 : new Member(request.username(), PasswordHasher.hash(password), request.fullName(),
                         request.phone(), request.roomNo());
 
-        UserEntity saved = userRepository.save(mapper.toEntity(domain));
+        UserEntity entity = mapper.toEntity(domain);
+        entity.setMessOwnerId(messOwnerId);
+        UserEntity saved = userRepository.save(entity);
         return toResponse(saved, java.time.YearMonth.now());
     }
 
     /** Updates name, phone, room, password or active flag. */
-    public UserResponse updateMember(Long id, MemberRequest request) {
+    public UserResponse updateMember(Long id, MemberRequest request, Long messOwnerId) {
         UserEntity entity = requireEntity(id);
+        requireSameMess(entity, messOwnerId);
         if (!entity.getUsername().equalsIgnoreCase(request.username())
                 && userRepository.existsByUsernameIgnoreCase(request.username())) {
             throw new IllegalArgumentException("Username '" + request.username() + "' is already taken");
@@ -188,8 +196,9 @@ public class AuthService {
     }
 
     /** Admin reset: sets a member's password without knowing the old one. */
-    public void resetPassword(Long userId, String newPassword) {
+    public void resetPassword(Long userId, String newPassword, Long messOwnerId) {
         UserEntity entity = requireEntity(userId);
+        requireSameMess(entity, messOwnerId);
         validatePassword(newPassword);
         entity.setPasswordHash(PasswordHasher.hash(newPassword));
         userRepository.save(entity);
@@ -203,8 +212,9 @@ public class AuthService {
     }
 
     /** Soft delete: sets active = false (history of the member is preserved). */
-    public void deactivateMember(Long id) {
+    public void deactivateMember(Long id, Long messOwnerId) {
         UserEntity entity = requireEntity(id);
+        requireSameMess(entity, messOwnerId);
         entity.setActive(false);
         userRepository.save(entity);
     }
@@ -215,8 +225,9 @@ public class AuthService {
      *
      * @throws IllegalArgumentException when the account is already active
      */
-    public void activateMember(Long id) {
+    public void activateMember(Long id, Long messOwnerId) {
         UserEntity entity = requireEntity(id);
+        requireSameMess(entity, messOwnerId);
         if (entity.isActive()) {
             throw new IllegalArgumentException(
                     "Account '" + entity.getUsername() + "' is already active");
@@ -230,8 +241,9 @@ public class AuthService {
      *
      * @throws IllegalArgumentException when the user is not a member
      */
-    public void deleteMember(Long id) {
+    public void deleteMember(Long id, Long messOwnerId) {
         UserEntity entity = requireEntity(id);
+        requireSameMess(entity, messOwnerId);
         if (entity.getRole() == UserRole.ADMIN) {
             throw new IllegalArgumentException("An admin account cannot be deleted");
         }
@@ -257,9 +269,9 @@ public class AuthService {
      *
      * @return how many users received it
      */
-    public int broadcast(String message) {
+    public int broadcast(String message, Long messOwnerId) {
         int count = 0;
-        for (UserEntity entity : userRepository.findAll()) {
+        for (UserEntity entity : userRepository.findByMessOwnerIdOrderByRoleAscFullNameAsc(messOwnerId)) {
             User user = mapper.toDomain(entity);
             if (user instanceof Notifiable notifiable) {
                 notifiable.notify(message);
@@ -272,6 +284,13 @@ public class AuthService {
     // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
+    /** A manager may only touch accounts of their own mess. */
+    static void requireSameMess(UserEntity entity, Long messOwnerId) {
+        if (messOwnerId == null || !messOwnerId.equals(entity.getMessOwnerId())) {
+            throw new IllegalArgumentException("That account belongs to another mess");
+        }
+    }
+
     public UserEntity requireEntity(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("No user with id " + id));
@@ -284,7 +303,7 @@ public class AuthService {
             BigDecimal deposit = transactionRepository
                     .sumByKindAndMemberBetween(com.smartmeal.entity.TransactionKind.DEPOSIT,
                             member.getId(), month.atDay(1), month.atEndOfMonth());
-            BigDecimal rate = mealAccountService.currentMealRate(month);
+            BigDecimal rate = mealAccountService.currentMealRate(month, entity.getMessOwnerId());
             BigDecimal cost = rate.multiply(BigDecimal.valueOf(meals));
             BigDecimal due = cost.subtract(deposit);
             return new UserResponse(member.getId(), member.getUsername(), member.getFullName(),

@@ -38,6 +38,9 @@ public class TransactionEntity {
     /** Deposits come from one member; expenses are mess-wide (null). */
     private Long memberId;
 
+    /** Mess this transaction belongs to (owner's user id); scopes every query. */
+    private Long messOwnerId;
+
     @Column(length = 40)
     private String category; // Bazar / Gas bill / ...
 
@@ -97,6 +100,14 @@ public class TransactionEntity {
 
     public void setMemberId(Long memberId) {
         this.memberId = memberId;
+    }
+
+    public Long getMessOwnerId() {
+        return messOwnerId;
+    }
+
+    public void setMessOwnerId(Long messOwnerId) {
+        this.messOwnerId = messOwnerId;
     }
 
     public String getCategory() {

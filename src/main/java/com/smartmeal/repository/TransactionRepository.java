@@ -10,21 +10,24 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Data access for deposits and expenses. */
+/** Data access for deposits and expenses, scoped per mess. */
 public interface TransactionRepository extends JpaRepository<TransactionEntity, Long> {
 
-        List<TransactionEntity> findByTxDateBetweenOrderByTxDateDescIdDesc(LocalDate from, LocalDate to);
+        List<TransactionEntity> findByMessOwnerIdAndTxDateBetweenOrderByTxDateDescIdDesc(
+                        Long messOwnerId, LocalDate from, LocalDate to);
 
         List<TransactionEntity> findByMemberIdOrderByTxDateDescIdDesc(Long memberId);
 
-        List<TransactionEntity> findByKindAndTxDateBetweenOrderByTxDateDescIdDesc(
-                        TransactionKind kind, LocalDate from, LocalDate to);
-
         void deleteByMemberId(Long memberId);
 
+        /** Legacy rows that still need a mess assigned (startup backfill). */
+        List<TransactionEntity> findByMessOwnerIdIsNull();
+
         @Query("select coalesce(sum(t.amount), 0) from TransactionEntity t "
-                        + "where t.kind = :kind and t.txDate between :from and :to")
-        BigDecimal sumByKindBetween(@Param("kind") TransactionKind kind,
+                        + "where t.messOwnerId = :messOwnerId and t.kind = :kind "
+                        + "and t.txDate between :from and :to")
+        BigDecimal sumByKindBetween(@Param("messOwnerId") Long messOwnerId,
+                        @Param("kind") TransactionKind kind,
                         @Param("from") LocalDate from,
                         @Param("to") LocalDate to);
 
