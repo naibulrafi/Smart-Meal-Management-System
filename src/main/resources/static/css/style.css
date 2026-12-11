@@ -759,7 +759,7 @@ input[type="date"] {
   margin: 12px 0 0;
 }
 
-.login-register-note {
+.login-card > p.login-register-note {
   margin-top: 36px;
   text-align: center;
 }
