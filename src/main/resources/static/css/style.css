@@ -47,7 +47,7 @@ body:not(.login-page)::before {
   position: fixed;
   inset: 0;
   background: url("/img/logo-icon.png") center 58% / min(72vmin, 580px) no-repeat;
-  opacity: .07;
+  opacity: .13;
   pointer-events: none;
   z-index: 0;
 }
