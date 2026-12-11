@@ -788,8 +788,11 @@ class WebControllerTest {
                                 .param("phone", "01712345678")
                                 .param("messName", fullName + " Mess"))
                                 .andExpect(status().is3xxRedirection())
-                                .andExpect(redirectedUrl("/login"))
-                                .andExpect(flash().attributeExists("success"));
+                                .andExpect(redirectedUrl("/register/done"));
+                mvc.perform(get("/register/done"))
+                                .andExpect(status().isOk())
+                                .andExpect(content().string(containsString("Waiting for approval")))
+                                .andExpect(content().string(containsString("Back to login page")));
                 String page = mvc.perform(get("/admin/registrations").cookie(admin))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString(username)))

@@ -133,13 +133,17 @@ public class WebController {
                 throw new IllegalArgumentException("Password and confirmation do not match");
             }
             registrations.register(fullName, username, password, phone, messName);
-            flash.addFlashAttribute("success",
-                    "Registration submitted. Your account will be activated after admin approval.");
-            return "redirect:/login";
+            return "redirect:/register/done";
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
             return "redirect:/register";
         }
+    }
+
+    /** Confirmation page shown after a registration request is submitted. */
+    @GetMapping("/register/done")
+    public String registrationDone() {
+        return "registration-done";
     }
 
     /** Super admin only: pending meal-manager applications. */

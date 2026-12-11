@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Registration submitted')}"></head>
+<body class="login-page">
+
+<main class="login-wrap">
+  <section class="login-brand">
+    <img class="login-logo" th:src="@{/img/logo-icon.png}" alt="Meal Manager logo">
+    <p class="eyebrow">MEAL MANAGER</p>
+    <h1>Run your own<br><span>mess, your way.</span></h1>
+    <p class="muted-light">
+      Register as a meal manager and get a completely separate workspace for
+      your mess — your members, your meals, your accounts.
+    </p>
+  </section>
+
+  <section class="login-card" style="text-align:center">
+    <div style="font-size:56px; line-height:1; margin-bottom:16px">✅</div>
+    <p class="eyebrow">REGISTRATION SUBMITTED</p>
+    <h2>Your registration has been submitted successfully</h2>
+    <p class="muted" style="margin: 18px 0 28px">Waiting for approval</p>
+    <a class="btn primary full" th:href="@{/login}">Back to login page</a>
+  </section>
+</main>
+
+</body>
+</html>
