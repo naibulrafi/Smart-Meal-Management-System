@@ -1,9 +1,0 @@
-.git
-.github
-.tools
-target
-.vscode
-.idea
-*.iml
-*.log
-data
