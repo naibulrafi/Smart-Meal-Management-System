@@ -1108,6 +1108,35 @@ input[type="date"] {
   }
 }
 
+
+/* ---------- brand logos ---------- */
+.brand-logo {
+  height: 44px;
+  width: auto;
+  display: block;
+}
+
+.login-logo {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  margin-bottom: 28px;
+  display: block;
+}
+
+@media (max-width: 700px) {
+  .brand-logo {
+    height: 36px;
+  }
+
+  .login-logo {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+  }
+}
+
 /* =====================================================================
    PRINT (monthly reports / statements)
    ===================================================================== */

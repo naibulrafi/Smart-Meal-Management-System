@@ -9,9 +9,10 @@
 <th:block th:fragment="head(title)">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title th:text="${title} + ' · Smart Meal'">Smart Meal</title>
-  <!-- inline SVG favicon: a real icon with no extra request, so no /favicon.ico 404 -->
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f4e'/%3E%3Ctext x='16' y='22' font-family='Segoe UI,Arial' font-size='14' font-weight='700' fill='%23fff' text-anchor='middle'%3ESM%3C/text%3E%3C/svg%3E">
+  <title th:text="${title} + ' · Meal Manager'">Meal Manager</title>
+  <link rel="icon" type="image/png" sizes="192x192" th:href="@{/img/favicon-192.png}">
+  <link rel="apple-touch-icon" sizes="180x180" th:href="@{/img/apple-touch-icon.png}">
+  <meta name="theme-color" content="#0da28c">
   <link rel="stylesheet" th:href="@{/css/style.css}">
 </th:block>
 
@@ -20,9 +21,8 @@
      ============================================================ -->
 <header th:fragment="nav" class="topbar">
   <div class="topbar-inner">
-    <a class="brand" th:href="@{/dashboard}">
-      <span class="brand-mark">SM</span>
-      <span class="brand-text">Smart<span>Meal</span></span>
+    <a class="brand" th:href="@{/dashboard}" aria-label="Meal Manager home">
+      <img class="brand-logo" th:src="@{/img/logo-full.png}" alt="Meal Manager">
     </a>
 
     <nav class="main-nav" aria-label="Main navigation">
@@ -108,7 +108,7 @@
      FOOTER
      ============================================================ -->
 <footer th:fragment="footer" class="app-footer">
-  <span>Smart Meal Management System</span>
+  <span>Meal Manager</span>
   <span class="muted">Java 17 · Spring Boot · Thymeleaf · OOP coursework</span>
 </footer>
 

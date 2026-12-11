@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dashboard | MealMate</title><link rel="stylesheet" th:href="@{/css/style.css}"></head><body>
+<!DOCTYPE html><html lang="en" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dashboard · Meal Manager</title><link rel="icon" type="image/png" sizes="192x192" th:href="@{/img/favicon-192.png}"><meta name="theme-color" content="#0da28c"><link rel="stylesheet" th:href="@{/css/style.css}"></head><body>
 <div th:replace="~{fragments :: nav}"></div><main class="container"><div th:replace="~{fragments :: alerts}"></div>
 <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>Dashboard</h1><p class="muted">Your mess at a glance.</p></div><form class="month-filter" method="get"><input type="month" name="month" th:value="${month}"><button class="btn light">View</button></form></div>
 <section class="stats">
