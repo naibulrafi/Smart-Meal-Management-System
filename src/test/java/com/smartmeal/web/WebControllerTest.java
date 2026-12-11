@@ -4,8 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.mock.web.MockHttpSession;
+import jakarta.servlet.http.Cookie;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -33,9 +32,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-// Tests use the servlet container session (MockHttpSession); production
-// keeps database-backed sessions via spring.session.store-type=jdbc.
-@TestPropertySource(properties = "spring.session.store-type=none")
 class WebControllerTest {
 
         @Autowired
@@ -45,20 +41,20 @@ class WebControllerTest {
         // helpers
         // ------------------------------------------------------------------
 
-        /** Signs in through the real login form and returns the session. */
-        private MockHttpSession loginAs(String username, String password) throws Exception {
+        /** Signs in through the real login form and returns the session cookies. */
+        private Cookie[] loginAs(String username, String password) throws Exception {
                 MvcResult result = mvc.perform(post("/login")
                                 .param("username", username)
                                 .param("password", password))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/dashboard"))
                                 .andReturn();
-                return (MockHttpSession) result.getRequest().getSession(false);
+                return result.getResponse().getCookies();
         }
 
         /** Looks the seeded user id up through the REST API (no hard-coded ids). */
-        private long userIdOf(MockHttpSession adminSession, String username) throws Exception {
-                String json = mvc.perform(get("/api/members").session(adminSession))
+        private long userIdOf(Cookie[] adminSession, String username) throws Exception {
+                String json = mvc.perform(get("/api/members").cookie(adminSession))
                                 .andExpect(status().isOk())
                                 .andReturn().getResponse().getContentAsString();
                 for (String chunk : json.split("\\{")) {
@@ -115,8 +111,8 @@ class WebControllerTest {
 
         @Test
         void logoutInvalidatesSession() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
-                mvc.perform(post("/logout").session(session))
+                Cookie[] session = loginAs("admin", "admin123");
+                mvc.perform(post("/logout").cookie(session))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/login?logout"));
 
@@ -132,9 +128,9 @@ class WebControllerTest {
 
         @Test
         void adminSeesAdminDashboard() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
 
-                mvc.perform(get("/dashboard").session(session))
+                mvc.perform(get("/dashboard").cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("admin/dashboard"))
                                 .andExpect(model().attributeExists("report", "members", "todayMeals"))
@@ -144,28 +140,28 @@ class WebControllerTest {
 
         @Test
         void adminCanOpenEveryManagementPage() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
 
-                mvc.perform(get("/members").session(session))
+                mvc.perform(get("/members").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("members"));
-                mvc.perform(get("/meals").session(session))
+                mvc.perform(get("/meals").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("meals"));
-                mvc.perform(get("/deposits").session(session))
+                mvc.perform(get("/deposits").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("deposits"));
-                mvc.perform(get("/expenses").session(session))
+                mvc.perform(get("/expenses").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("expenses"));
-                mvc.perform(get("/balances").session(session))
+                mvc.perform(get("/balances").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("balances"));
-                mvc.perform(get("/reports").session(session))
+                mvc.perform(get("/reports").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("reports"));
         }
 
         @Test
         void adminIndividualBalancePageRenders() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
 
-                mvc.perform(get("/balance/" + rafiId).session(admin))
+                mvc.perform(get("/balance/" + rafiId).cookie(admin))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("balance-detail"))
                                 .andExpect(model().attributeExists("dash"))
@@ -174,10 +170,10 @@ class WebControllerTest {
 
         @Test
         void adminCanRecordDepositAndExpenseThroughForms() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
                 long rafiId = userIdOf(session, "rafi");
 
-                mvc.perform(post("/deposits").session(session)
+                mvc.perform(post("/deposits").cookie(session)
                                 .param("memberId", String.valueOf(rafiId))
                                 .param("date", "2026-01-10")
                                 .param("amount", "500.50")
@@ -187,7 +183,7 @@ class WebControllerTest {
                                 .andExpect(redirectedUrl("/deposits"))
                                 .andExpect(flash().attributeExists("success"));
 
-                mvc.perform(post("/expenses").session(session)
+                mvc.perform(post("/expenses").cookie(session)
                                 .param("kind", "BAZAR")
                                 .param("date", "2026-01-10")
                                 .param("amount", "125.25")
@@ -199,10 +195,10 @@ class WebControllerTest {
 
         @Test
         void invalidDepositShowsErrorInsteadOfCrashing() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
                 long rafiId = userIdOf(session, "rafi");
 
-                mvc.perform(post("/deposits").session(session)
+                mvc.perform(post("/deposits").cookie(session)
                                 .param("memberId", String.valueOf(rafiId))
                                 .param("date", "2026-01-10")
                                 .param("amount", "0"))
@@ -213,26 +209,26 @@ class WebControllerTest {
 
         @Test
         void deactivatingYourselfEndsTheSession() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
-                MockHttpSession member = loginAs("rafi", "member123");
+                Cookie[] admin = loginAs("admin", "admin123");
+                Cookie[] member = loginAs("rafi", "member123");
 
                 // a plain member may not deactivate anyone
-                mvc.perform(post("/deactivate/" + userIdOf(admin, "nusrat")).session(member))
+                mvc.perform(post("/deactivate/" + userIdOf(admin, "nusrat")).cookie(member))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/dashboard"));
 
                 // a throwaway manager (admin-level) so the seeded accounts stay intact
-                mvc.perform(post("/members").session(admin)
+                mvc.perform(post("/members").cookie(admin)
                                 .param("username", "leaver")
                                 .param("password", "leaver-secure-2026")
                                 .param("fullName", "Leaving Manager")
                                 .param("role", "MANAGER"))
                                 .andExpect(redirectedUrl("/members"));
                 long selfId = userIdOf(admin, "leaver");
-                MockHttpSession self = loginAs("leaver", "leaver-secure-2026");
+                Cookie[] self = loginAs("leaver", "leaver-secure-2026");
 
                 // deactivating the signed-in account signs it out immediately
-                MvcResult result = mvc.perform(post("/deactivate/" + selfId).session(self))
+                MvcResult result = mvc.perform(post("/deactivate/" + selfId).cookie(self))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/login?deactivated"))
                                 .andReturn();
@@ -247,23 +243,23 @@ class WebControllerTest {
                                 .andExpect(flash().attributeExists("error"));
 
                 // clean up through the REST API (hard delete also removes meals/tx)
-                mvc.perform(delete("/api/members/" + selfId).session(admin))
+                mvc.perform(delete("/api/members/" + selfId).cookie(admin))
                                 .andExpect(status().isOk());
         }
 
         @Test
         void deactivatedMemberCanBeReactivated() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long nusratId = userIdOf(admin, "nusrat");
-                MockHttpSession nusrat = loginAs("nusrat", "member123");
+                Cookie[] nusrat = loginAs("nusrat", "member123");
 
                 // a member may not reactivate anyone
-                mvc.perform(post("/reactivate/" + nusratId).session(nusrat))
+                mvc.perform(post("/reactivate/" + nusratId).cookie(nusrat))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/dashboard"));
 
                 // admin deactivates -> the account cannot sign in
-                mvc.perform(post("/deactivate/" + nusratId).session(admin))
+                mvc.perform(post("/deactivate/" + nusratId).cookie(admin))
                                 .andExpect(redirectedUrl("/members"))
                                 .andExpect(flash().attributeExists("success"));
                 mvc.perform(post("/login").param("username", "nusrat").param("password", "member123"))
@@ -271,7 +267,7 @@ class WebControllerTest {
                                 .andExpect(flash().attributeExists("error"));
 
                 // reactivate -> the account signs in again
-                mvc.perform(post("/reactivate/" + nusratId).session(admin))
+                mvc.perform(post("/reactivate/" + nusratId).cookie(admin))
                                 .andExpect(redirectedUrl("/members"))
                                 .andExpect(flash().attributeExists("success"));
                 mvc.perform(post("/login").param("username", "nusrat").param("password", "member123"))
@@ -280,10 +276,10 @@ class WebControllerTest {
 
         @Test
         void reactivatingAnActiveAccountShowsAnError() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
 
-                mvc.perform(post("/reactivate/" + rafiId).session(admin))
+                mvc.perform(post("/reactivate/" + rafiId).cookie(admin))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/members"))
                                 .andExpect(flash().attributeExists("error"));
@@ -291,7 +287,7 @@ class WebControllerTest {
 
         @Test
         void restApiReactivatesAMember() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long sakibId = userIdOf(admin, "sakib");
 
                 mvc.perform(patch("/api/members/" + sakibId + "/deactivate"))
@@ -306,13 +302,13 @@ class WebControllerTest {
 
         @Test
         void memberCanRecordOwnMealButNotSomeoneElses() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
                 long otherId = userIdOf(admin, "nusrat");
-                MockHttpSession rafi = loginAs("rafi", "member123");
+                Cookie[] rafi = loginAs("rafi", "member123");
 
                 // own record is accepted
-                mvc.perform(post("/meals").session(rafi)
+                mvc.perform(post("/meals").cookie(rafi)
                                 .param("memberId", String.valueOf(rafiId))
                                 .param("date", "2026-01-05")
                                 .param("breakfast", "1").param("lunch", "2").param("dinner", "1"))
@@ -321,7 +317,7 @@ class WebControllerTest {
                                 .andExpect(flash().attribute("success", "Meal record saved."));
 
                 // recording for another member is refused with a clear message
-                mvc.perform(post("/meals").session(rafi)
+                mvc.perform(post("/meals").cookie(rafi)
                                 .param("memberId", String.valueOf(otherId))
                                 .param("date", "2026-01-05")
                                 .param("lunch", "3"))
@@ -329,21 +325,21 @@ class WebControllerTest {
                                 .andExpect(flash().attribute("error", "You can only record your own meals."));
 
                 // only admins may delete a meal row
-                String mealJson = mvc.perform(get("/api/meals").param("month", "2026-01").session(admin))
+                String mealJson = mvc.perform(get("/api/meals").param("month", "2026-01").cookie(admin))
                                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
                 long mealId = Long.parseLong(mealJson.split("\"id\":")[1].split(",")[0].trim());
-                mvc.perform(post("/meals/" + mealId + "/delete").session(rafi))
+                mvc.perform(post("/meals/" + mealId + "/delete").cookie(rafi))
                                 .andExpect(redirectedUrl("/dashboard"));
-                mvc.perform(post("/meals/" + mealId + "/delete").session(admin))
+                mvc.perform(post("/meals/" + mealId + "/delete").cookie(admin))
                                 .andExpect(redirectedUrl("/meals"));
         }
 
         @Test
         void adminCanCreateAMemberThroughTheForm() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long createdId = -1;
                 try {
-                        mvc.perform(post("/members").session(admin)
+                        mvc.perform(post("/members").cookie(admin)
                                         .param("username", "formuser")
                                         .param("password", "secure-secret-2026")
                                         .param("fullName", "Form User")
@@ -358,7 +354,7 @@ class WebControllerTest {
                                         .andExpect(redirectedUrl("/dashboard"));
 
                         // a duplicate username is rejected without crashing the page
-                        mvc.perform(post("/members").session(admin)
+                        mvc.perform(post("/members").cookie(admin)
                                         .param("username", "formuser")
                                         .param("password", "secure-secret-2026")
                                         .param("fullName", "Duplicate"))
@@ -366,7 +362,7 @@ class WebControllerTest {
                                         .andExpect(flash().attributeExists("error"));
                 } finally {
                         if (createdId > 0) {
-                                mvc.perform(delete("/api/members/" + createdId).session(admin));
+                                mvc.perform(delete("/api/members/" + createdId).cookie(admin));
                         }
                 }
         }
@@ -377,15 +373,15 @@ class WebControllerTest {
 
         @Test
         void mealsPageModelIsRoleAware() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
-                mvc.perform(get("/meals").param("month", "2026-01").session(admin))
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(get("/meals").param("month", "2026-01").cookie(admin))
                                 .andExpect(model().attribute("month", "2026-01"))
                                 .andExpect(model().attribute("admin", true))
                                 .andExpect(model().attributeExists("members", "mealRows", "today"))
                                 .andExpect(model().attribute("activePage", "meals"));
 
-                MockHttpSession rafi = loginAs("rafi", "member123");
-                mvc.perform(get("/meals").param("month", "2026-01").session(rafi))
+                Cookie[] rafi = loginAs("rafi", "member123");
+                mvc.perform(get("/meals").param("month", "2026-01").cookie(rafi))
                                 .andExpect(model().attribute("admin", false))
                                 .andExpect(model().attributeExists("mealRows"))
                                 .andExpect(model().attributeDoesNotExist("members"));
@@ -393,17 +389,17 @@ class WebControllerTest {
 
         @Test
         void reportPageExposesOnlyTheViewersOwnRowToMembers() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
-                MockHttpSession rafi = loginAs("rafi", "member123");
+                Cookie[] rafi = loginAs("rafi", "member123");
 
                 // admin: whole report, no single "my row"
-                mvc.perform(get("/reports").session(admin))
+                mvc.perform(get("/reports").cookie(admin))
                                 .andExpect(model().attribute("admin", true))
                                 .andExpect(model().attributeExists("report"));
 
                 // member: report kept, plus exactly their own row
-                MvcResult memberReport = mvc.perform(get("/reports").session(rafi))
+                MvcResult memberReport = mvc.perform(get("/reports").cookie(rafi))
                                 .andExpect(model().attribute("admin", false))
                                 .andExpect(model().attributeExists("report", "myRow"))
                                 .andReturn();
@@ -415,8 +411,8 @@ class WebControllerTest {
 
         @Test
         void balancesPageListsEveryMemberAndTheReport() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
-                mvc.perform(get("/balances").session(admin))
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(get("/balances").cookie(admin))
                                 .andExpect(model().attributeExists("report", "members", "month"))
                                 .andExpect(model().attribute("activePage", "balances"))
                                 .andExpect(content().string(containsString("Rafiul Islam")));
@@ -428,9 +424,9 @@ class WebControllerTest {
 
         @Test
         void memberSeesMemberDashboard() throws Exception {
-                MockHttpSession session = loginAs("rafi", "member123");
+                Cookie[] session = loginAs("rafi", "member123");
 
-                mvc.perform(get("/dashboard").session(session))
+                mvc.perform(get("/dashboard").cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("member/dashboard"))
                                 .andExpect(model().attributeExists("dash"))
@@ -440,58 +436,58 @@ class WebControllerTest {
 
         @Test
         void memberCannotOpenAdminPages() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
-                MockHttpSession session = loginAs("rafi", "member123");
+                Cookie[] session = loginAs("rafi", "member123");
 
-                mvc.perform(get("/admin/dashboard").session(session))
+                mvc.perform(get("/admin/dashboard").cookie(session))
                                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
-                mvc.perform(get("/members").session(session))
+                mvc.perform(get("/members").cookie(session))
                                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
-                mvc.perform(get("/balances").session(session))
+                mvc.perform(get("/balances").cookie(session))
                                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
-                mvc.perform(post("/deactivate/" + rafiId).session(session))
+                mvc.perform(post("/deactivate/" + rafiId).cookie(session))
                                 .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/dashboard"));
         }
 
         @Test
         void memberCanSeeOwnBalanceButNotSomeoneElse() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
                 long otherId = userIdOf(admin, "nusrat");
-                MockHttpSession session = loginAs("rafi", "member123");
+                Cookie[] session = loginAs("rafi", "member123");
 
-                mvc.perform(get("/balance/" + rafiId).session(session))
+                mvc.perform(get("/balance/" + rafiId).cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("balance-detail"));
 
-                mvc.perform(get("/balance/" + otherId).session(session))
+                mvc.perform(get("/balance/" + otherId).cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("error/403"));
         }
 
         @Test
         void memberBalanceRedirectPointsToOwnStatement() throws Exception {
-                MockHttpSession admin = loginAs("admin", "admin123");
+                Cookie[] admin = loginAs("admin", "admin123");
                 long rafiId = userIdOf(admin, "rafi");
-                MockHttpSession session = loginAs("rafi", "member123");
+                Cookie[] session = loginAs("rafi", "member123");
 
-                mvc.perform(get("/my-balance").session(session))
+                mvc.perform(get("/my-balance").cookie(session))
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/balance/" + rafiId));
         }
 
         @Test
         void memberCanOpenReadOnlyPages() throws Exception {
-                MockHttpSession session = loginAs("rafi", "member123");
+                Cookie[] session = loginAs("rafi", "member123");
 
-                mvc.perform(get("/meals").session(session))
+                mvc.perform(get("/meals").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("meals"));
-                mvc.perform(get("/deposits").session(session))
+                mvc.perform(get("/deposits").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("deposits"));
-                mvc.perform(get("/expenses").session(session))
+                mvc.perform(get("/expenses").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("expenses"));
-                mvc.perform(get("/reports").session(session))
+                mvc.perform(get("/reports").cookie(session))
                                 .andExpect(status().isOk()).andExpect(view().name("reports"));
         }
 
@@ -501,18 +497,18 @@ class WebControllerTest {
 
         @Test
         void invalidMonthFallsBackToCurrentMonth() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
 
-                mvc.perform(get("/reports").param("month", "not-a-month").session(session))
+                mvc.perform(get("/reports").param("month", "not-a-month").cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(view().name("reports"));
         }
 
         @Test
         void emptyMonthReportRenders() throws Exception {
-                MockHttpSession session = loginAs("admin", "admin123");
+                Cookie[] session = loginAs("admin", "admin123");
 
-                mvc.perform(get("/dashboard").param("month", "2001-01").session(session))
+                mvc.perform(get("/dashboard").param("month", "2001-01").cookie(session))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("Admin dashboard")));
         }
