@@ -45,6 +45,30 @@
 
   <section class="panel">
     <div class="panel-heading">
+      <div><h2>Expiring soon</h2><p class="muted">Subscriptions ending within the next 7 days. Remind these managers to renew.</p></div>
+      <a class="btn light small" th:href="@{/admin/managers}">Manage subscriptions</a>
+    </div>
+    <p class="muted" th:if="${#lists.isEmpty(expiringSoon)}">No subscription expires in the next 7 days.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(expiringSoon)}">
+      <table>
+        <thead>
+          <tr><th>Manager</th><th>Username</th><th>Mobile</th><th>Mess name</th><th>Subscription ends</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="m : ${expiringSoon}">
+            <td th:text="${m.fullName}">Name</td>
+            <td th:text="${m.username}">username</td>
+            <td th:text="${m.phone != null ? m.phone : '—'}">01</td>
+            <td th:text="${m.messName != null ? m.messName : '—'}">Mess</td>
+            <td><strong th:text="${#temporals.format(m.subscriptionEndsAt, 'dd MMM yyyy')}">—</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
       <div><h2>Recent managers</h2><p class="muted">Latest approved meal managers.</p></div>
       <a class="btn light small" th:href="@{/admin/managers}">View all managers</a>
     </div>

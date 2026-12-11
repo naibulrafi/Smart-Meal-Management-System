@@ -5,6 +5,8 @@ import com.smartmeal.entity.UserEntity;
 import com.smartmeal.entity.UserRole;
 import com.smartmeal.exception.NotFoundException;
 import com.smartmeal.repository.ManagerRegistrationRequestRepository;
+import com.smartmeal.entity.SubscriptionPaymentEntity;
+import com.smartmeal.repository.SubscriptionPaymentRepository;
 import com.smartmeal.repository.UserRepository;
 import com.smartmeal.util.PasswordHasher;
 import org.springframework.stereotype.Service;
@@ -30,10 +32,13 @@ public class RegistrationService {
 
     private final ManagerRegistrationRequestRepository requests;
     private final UserRepository users;
+    private final SubscriptionPaymentRepository payments;
 
-    public RegistrationService(ManagerRegistrationRequestRepository requests, UserRepository users) {
+    public RegistrationService(ManagerRegistrationRequestRepository requests, UserRepository users,
+            SubscriptionPaymentRepository payments) {
         this.requests = requests;
         this.users = users;
+        this.payments = payments;
     }
 
     /** Stores a pending application after validating the chosen username. */
@@ -97,6 +102,14 @@ public class RegistrationService {
         manager.setMessOwnerId(manager.getId());
         manager = users.save(manager);
         requests.delete(request);
+        SubscriptionPaymentEntity payment = new SubscriptionPaymentEntity();
+        payment.setManagerId(manager.getId());
+        payment.setManagerName(manager.getFullName());
+        payment.setUsername(manager.getUsername());
+        payment.setKind("FIRST_SUBSCRIPTION");
+        payment.setMonths(1);
+        payment.setSubscriptionEndsAt(manager.getSubscriptionEndsAt());
+        payments.save(payment);
         return manager;
     }
 

@@ -37,6 +37,9 @@ class WebControllerTest {
         @Autowired
         private MockMvc mvc;
 
+        @Autowired
+        private com.smartmeal.repository.UserRepository userRepository;
+
         // ------------------------------------------------------------------
         // helpers
         // ------------------------------------------------------------------
@@ -928,7 +931,7 @@ class WebControllerTest {
                                 .andExpect(flash().attributeExists("success"));
 
                 // managers page lists the new manager with an Active subscription
-                String page = mvc.perform(get("/admin/managers").cookie(admin))
+                String page = mvc.perform(get("/admin/managers").param("q", "submanager").cookie(admin))
                                 .andExpect(status().isOk())
                                 .andExpect(content().string(containsString("Sub Manager")))
                                 .andExpect(content().string(containsString("Active")))
@@ -985,7 +988,7 @@ class WebControllerTest {
                 mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
                                 .andExpect(flash().attributeExists("success"));
 
-                String page = mvc.perform(get("/admin/managers").cookie(admin))
+                String page = mvc.perform(get("/admin/managers").param("q", "resetmanager").cookie(admin))
                                 .andExpect(content().string(containsString("Reset a manager password")))
                                 .andReturn().getResponse().getContentAsString();
                 String marker = "/admin/managers/";
@@ -1035,5 +1038,54 @@ class WebControllerTest {
                                 .andExpect(content().string(containsString("searchmanager")));
                 mvc.perform(get("/admin/managers").param("q", "zzzz-nobody").cookie(admin))
                                 .andExpect(content().string(containsString("No manager found")));
+        }
+
+        @Test
+        void paymentHistoryAndExpiringSoon() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "paymanager", "Pay Manager");
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+
+                // approval records the first subscription
+                String history = mvc.perform(get("/admin/payments").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andExpect(view().name("admin/payments"))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(history.contains("paymanager"));
+                org.junit.jupiter.api.Assertions.assertTrue(history.contains("First subscription"));
+
+                // extend with an amount records a renewal payment
+                String page = mvc.perform(get("/admin/managers").param("q", "paymanager").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                String marker = "/admin/managers/";
+                int at = page.indexOf(marker);
+                int end = page.indexOf("/extend", at);
+                long managerId = Long.parseLong(page.substring(at + marker.length(), end));
+                mvc.perform(post("/admin/managers/" + managerId + "/extend").cookie(admin)
+                                .param("amount", "500"))
+                                .andExpect(flash().attributeExists("success"));
+                String after = mvc.perform(get("/admin/payments").param("q", "paymanager").cookie(admin))
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(after.contains("Renewal"));
+                org.junit.jupiter.api.Assertions.assertTrue(after.contains("500.00"));
+                mvc.perform(get("/admin/payments").param("q", "zzzz-nobody").cookie(admin))
+                                .andExpect(content().string(containsString("No payment found")));
+
+                // expiring within 7 days shows on the super admin dashboard
+                var manager = userRepository.findByUsernameIgnoreCase("paymanager").orElseThrow();
+                manager.setSubscriptionEndsAt(java.time.LocalDate.now().plusDays(3));
+                userRepository.save(manager);
+                String dashboard = mvc.perform(get("/dashboard").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andReturn().getResponse().getContentAsString();
+                org.junit.jupiter.api.Assertions.assertTrue(dashboard.contains("Expiring soon"));
+                org.junit.jupiter.api.Assertions.assertTrue(dashboard.contains("Pay Manager"));
+
+                // only the super admin can open payments
+                Cookie[] member = loginAs("rafi", "member123");
+                mvc.perform(get("/admin/payments").cookie(member))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/dashboard"));
         }
 }

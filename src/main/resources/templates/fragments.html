@@ -33,6 +33,8 @@
            th:classappend="${activePage == 'registrations'} ? 'active'">Manager Requests</a>
         <a th:href="@{/admin/managers}"
            th:classappend="${activePage == 'managers'} ? 'active'">Managers</a>
+        <a th:href="@{/admin/payments}"
+           th:classappend="${activePage == 'payments'} ? 'active'">Payments</a>
         <a th:href="@{/change-password}" th:classappend="${activePage == 'password'} ? 'active'">Change Password</a>
       </th:block>
       <!-- Manager links: their own mess -->

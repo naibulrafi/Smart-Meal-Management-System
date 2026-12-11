@@ -5,6 +5,8 @@ import com.smartmeal.entity.UserRole;
 import com.smartmeal.exception.NotFoundException;
 import com.smartmeal.repository.MealRepository;
 import com.smartmeal.repository.TransactionRepository;
+import com.smartmeal.entity.SubscriptionPaymentEntity;
+import com.smartmeal.repository.SubscriptionPaymentRepository;
 import com.smartmeal.repository.UserRepository;
 import com.smartmeal.util.PasswordHasher;
 import org.springframework.stereotype.Service;
@@ -28,12 +30,14 @@ public class SuperAdminService {
     private final UserRepository users;
     private final MealRepository meals;
     private final TransactionRepository transactions;
+    private final SubscriptionPaymentRepository payments;
 
     public SuperAdminService(UserRepository users, MealRepository meals,
-            TransactionRepository transactions) {
+            TransactionRepository transactions, SubscriptionPaymentRepository payments) {
         this.users = users;
         this.meals = meals;
         this.transactions = transactions;
+        this.payments = payments;
     }
 
     /** One row of the managers table. */
@@ -112,8 +116,40 @@ public class SuperAdminService {
         return "Active";
     }
 
+    /** Active managers whose subscription ends within the next 7 days. */
+    @Transactional(readOnly = true)
+    public List<ManagerRow> expiringSoon() {
+        LocalDate today = LocalDate.now();
+        return managers().stream()
+                .filter(m -> m.status().equals("Active"))
+                .filter(m -> m.subscriptionEndsAt() != null
+                        && !m.subscriptionEndsAt().isBefore(today)
+                        && !m.subscriptionEndsAt().isAfter(today.plusDays(7)))
+                .sorted((a, b) -> a.subscriptionEndsAt().compareTo(b.subscriptionEndsAt()))
+                .toList();
+    }
+
+    /** Subscription payment history, newest first, optionally searched. */
+    @Transactional(readOnly = true)
+    public List<SubscriptionPaymentEntity> paymentHistory(String query) {
+        String q = query == null ? "" : query.trim().toLowerCase();
+        return payments.findAllByOrderByRecordedAtDesc().stream()
+                .filter(p -> q.isEmpty()
+                        || contains(p.getManagerName(), q)
+                        || contains(p.getUsername(), q))
+                .toList();
+    }
+
     /** Adds one month, counted from the later of today / current end date. */
     public void extendSubscription(Long managerId) {
+        extendSubscription(managerId, null);
+    }
+
+    /** Extend + record the renewal payment (amount may be null). */
+    public void extendSubscription(Long managerId, java.math.BigDecimal amount) {
+        if (amount != null && amount.signum() < 0) {
+            throw new IllegalArgumentException("Amount cannot be negative");
+        }
         UserEntity manager = requireManager(managerId);
         LocalDate base = manager.getSubscriptionEndsAt() == null
                 || manager.getSubscriptionEndsAt().isBefore(LocalDate.now())
@@ -122,6 +158,15 @@ public class SuperAdminService {
         manager.setSubscriptionEndsAt(base.plusMonths(1));
         manager.setActive(true);
         users.save(manager);
+        SubscriptionPaymentEntity payment = new SubscriptionPaymentEntity();
+        payment.setManagerId(manager.getId());
+        payment.setManagerName(manager.getFullName());
+        payment.setUsername(manager.getUsername());
+        payment.setKind("RENEWAL");
+        payment.setMonths(1);
+        payment.setAmount(amount);
+        payment.setSubscriptionEndsAt(manager.getSubscriptionEndsAt());
+        payments.save(payment);
     }
 
     /** Blocks sign-in for the manager and their whole mess; data is kept. */

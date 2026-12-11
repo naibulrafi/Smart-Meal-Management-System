@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Payments')}"></head>
+<body>
+<div th:replace="~{fragments :: nav}"></div>
+
+<main class="container">
+  <div th:replace="~{fragments :: alerts}"></div>
+
+  <div class="page-heading">
+    <div>
+      <p class="eyebrow">SUPER ADMIN PANEL</p>
+      <h1>Payments</h1>
+      <p class="muted">Subscription history: first subscription on approval, then every renewal.</p>
+    </div>
+  </div>
+
+  <section class="stats">
+    <div class="stat-card accent">
+      <span class="stat-label">Payment records</span>
+      <strong class="stat-value" th:text="${#lists.size(payments)}">0</strong>
+      <small class="stat-hint">Shown below</small>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Total collected</span>
+      <strong class="stat-value" th:text="${'Tk ' + #numbers.formatDecimal(totalCollected, 1, 'COMMA', 2, 'POINT')}">Tk 0.00</strong>
+      <small class="stat-hint">From recorded amounts below</small>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading">
+      <div><h2>Payment history</h2>
+        <p class="muted">Newest first. Amount is optional when extending; blank means not recorded.</p></div>
+    </div>
+
+    <form class="form-grid" method="get" th:action="@{/admin/payments}">
+      <div class="field">
+        <label for="paymentSearch">Search payment</label>
+        <input id="paymentSearch" name="q" type="search" th:value="${q}"
+               placeholder="Manager name or username">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Search</button>
+        <a class="btn light" th:if="${q != null and !q.isEmpty()}" th:href="@{/admin/payments}">Clear</a>
+      </div>
+    </form>
+
+    <p class="muted" th:if="${#lists.isEmpty(payments) and (q == null or q.isEmpty())}">No payments yet. Approving a manager creates the first record.</p>
+    <p class="muted" th:if="${#lists.isEmpty(payments) and q != null and !q.isEmpty()}"
+       th:text="${'No payment found for ' + q + '.'}">No payment found.</p>
+
+    <div class="table-wrap" th:unless="${#lists.isEmpty(payments)}">
+      <table>
+        <thead>
+          <tr>
+            <th>Manager</th>
+            <th>Username</th>
+            <th>Type</th>
+            <th>Months</th>
+            <th>Amount</th>
+            <th>Subscription ends</th>
+            <th>Recorded</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="p : ${payments}">
+            <td th:text="${p.managerName}">Name</td>
+            <td th:text="${p.username}">username</td>
+            <td th:text="${p.kind == 'FIRST_SUBSCRIPTION' ? 'First subscription' : 'Renewal'}">Renewal</td>
+            <td th:text="${p.months}">1</td>
+            <td th:text="${p.amount != null ? 'Tk ' + #numbers.formatDecimal(p.amount, 1, 'COMMA', 2, 'POINT') : '—'}">—</td>
+            <td th:text="${p.subscriptionEndsAt != null ? #temporals.format(p.subscriptionEndsAt, 'dd MMM yyyy') : '—'}">—</td>
+            <td th:text="${#temporals.format(p.recordedAt, 'dd MMM yyyy')}">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+</body>
+</html>

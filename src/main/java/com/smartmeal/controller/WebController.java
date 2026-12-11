@@ -202,13 +202,32 @@ public class WebController {
         return "admin/managers";
     }
 
+    /** Super admin only: subscription payment history with search. */
+    @GetMapping("/admin/payments")
+    public String payments(@RequestParam(required = false) String q,
+            HttpSession session, Model model) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        var history = superAdmin.paymentHistory(q);
+        model.addAttribute("activePage", "payments");
+        model.addAttribute("payments", history);
+        model.addAttribute("totalCollected", history.stream()
+                .map(p -> p.getAmount() == null ? java.math.BigDecimal.ZERO : p.getAmount())
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+        model.addAttribute("q", q == null ? "" : q);
+        return "admin/payments";
+    }
+
     @PostMapping("/admin/managers/{id}/extend")
-    public String extendManager(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+    public String extendManager(@PathVariable Long id,
+            @RequestParam(required = false) java.math.BigDecimal amount,
+            HttpSession session, RedirectAttributes flash) {
         if (!SessionUser.isSuperAdmin(session)) {
             return "redirect:/dashboard";
         }
         try {
-            superAdmin.extendSubscription(id);
+            superAdmin.extendSubscription(id, amount);
             flash.addFlashAttribute("success", "Subscription extended by 1 month.");
         } catch (RuntimeException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -374,6 +393,7 @@ public class WebController {
         model.addAttribute("activePage", "dashboard");
         model.addAttribute("stats", superAdmin.platformStats());
         model.addAttribute("pendingRequests", registrations.pendingCount());
+        model.addAttribute("expiringSoon", superAdmin.expiringSoon());
         model.addAttribute("recentManagers", superAdmin.managers().stream()
                 .sorted((a, b) -> b.approvedAt().compareTo(a.approvedAt()))
                 .limit(5).toList());
