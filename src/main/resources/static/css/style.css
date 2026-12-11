@@ -286,6 +286,14 @@ p.muted {
   color: #c9e6d6;
 }
 
+/* values stay white on the dark accent card; the positive/negative
+   green/red tints are meant for light cards and vanish on dark green */
+.stat-card.accent .stat-value,
+.stat-card.accent .stat-value.positive,
+.stat-card.accent .stat-value.negative {
+  color: #fff;
+}
+
 .stat-label {
   display: block;
   font-size: 11.5px;
