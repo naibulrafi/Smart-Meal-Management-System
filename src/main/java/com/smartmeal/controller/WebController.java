@@ -11,12 +11,17 @@ import com.smartmeal.service.MonthSupport;
 import com.smartmeal.service.ReportService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.YearMonth;
 
@@ -531,6 +536,26 @@ public class WebController {
                 .filter(row -> row.memberId().equals(SessionUser.id(session)))
                 .findFirst().orElse(null));
         return "reports";
+    }
+
+    /**
+     * Downloads the monthly report as a .txt file. This lives in the web
+     * layer (not /api) because the legacy REST API is blocked in production.
+     */
+    @GetMapping("/reports/text")
+    public ResponseEntity<String> downloadTextReport(@RequestParam(required = false) String month,
+            HttpSession session) {
+        if (!SessionUser.isLoggedIn(session)) {
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .header(HttpHeaders.LOCATION, "/login").build();
+        }
+        String selectedMonth = normalizeMonth(month);
+        String body = reports.monthlyReportText(selectedMonth);
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"meal-manager-report-" + selectedMonth + ".txt\"")
+                .body(body);
     }
 
     // ==================================================================

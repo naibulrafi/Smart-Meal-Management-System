@@ -729,4 +729,20 @@ class WebControllerTest {
                                 .andReturn().getResponse().getContentAsString();
                 org.junit.jupiter.api.Assertions.assertFalse(april.contains("999.99"));
         }
+
+        @Test
+        void textReportDownloadsAsFile() throws Exception {
+                // anonymous users are sent to login
+                mvc.perform(get("/reports/text").param("month", "2026-10"))
+                                .andExpect(status().is3xxRedirection())
+                                .andExpect(redirectedUrl("/login"));
+
+                Cookie[] admin = loginAs("admin", "admin123");
+                mvc.perform(get("/reports/text").param("month", "2026-10").cookie(admin))
+                                .andExpect(status().isOk())
+                                .andExpect(header().string("Content-Disposition",
+                                                org.hamcrest.Matchers.containsString(
+                                                                "attachment; filename=\"meal-manager-report-2026-10.txt\"")))
+                                .andExpect(content().string(containsString("Monthly Report")));
+        }
 }

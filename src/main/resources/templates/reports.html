@@ -53,10 +53,10 @@
         <div><dt>Generated at</dt><dd th:text="${#temporals.format(report.generatedAt, 'dd MMM yyyy, HH:mm')}">—</dd></div>
         <div><dt>Members in report</dt><dd th:text="${#lists.size(report.members)}">0</dd></div>
       </dl>
-      <a class="btn light" th:href="@{/api/reports/monthly/text(month=${month})}" target="_blank" rel="noopener">
+      <a class="btn light" th:href="@{/reports/text(month=${month})}">
         Download text report ↗
       </a>
-      <p class="muted small-note">The text report is produced by the existing REST API and the pure-Java MonthlyReport class.</p>
+      <p class="muted small-note">The text report is generated on the server by the pure-Java MonthlyReport class.</p>
     </section>
   </div>
 
