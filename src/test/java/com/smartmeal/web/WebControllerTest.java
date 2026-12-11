@@ -977,4 +977,41 @@ class WebControllerTest {
                                 .andExpect(status().is3xxRedirection())
                                 .andExpect(redirectedUrl("/dashboard"));
         }
+
+        @Test
+        void superAdminResetsManagerPassword() throws Exception {
+                Cookie[] admin = loginAs("admin", "admin123");
+                long requestId = registerApplicant(admin, "resetmanager", "Reset Manager");
+                mvc.perform(post("/admin/registrations/" + requestId + "/approve").cookie(admin))
+                                .andExpect(flash().attributeExists("success"));
+
+                String page = mvc.perform(get("/admin/managers").cookie(admin))
+                                .andExpect(content().string(containsString("Reset a manager password")))
+                                .andReturn().getResponse().getContentAsString();
+                String marker = "/admin/managers/";
+                int at = page.indexOf(marker);
+                int end = page.indexOf("/extend", at);
+                long managerId = Long.parseLong(page.substring(at + marker.length(), end));
+
+                mvc.perform(post("/admin/managers/reset-password").cookie(admin)
+                                .param("managerId", String.valueOf(managerId))
+                                .param("newPassword", "new-pass-99"))
+                                .andExpect(flash().attributeExists("success"));
+
+                // old password no longer works, new one does
+                mvc.perform(post("/login")
+                                .param("username", "resetmanager")
+                                .param("password", "manager-pass-1"))
+                                .andExpect(redirectedUrl("/login"))
+                                .andExpect(flash().attributeExists("error"));
+                loginAs("resetmanager", "new-pass-99");
+
+                // a manager cannot reset another manager's password
+                Cookie[] manager = loginAs("resetmanager", "new-pass-99");
+                mvc.perform(post("/admin/managers/reset-password").cookie(manager)
+                                .param("managerId", String.valueOf(managerId))
+                                .param("newPassword", "hacked-pass"))
+                                .andExpect(redirectedUrl("/dashboard"));
+                loginAs("resetmanager", "new-pass-99");
+        }
 }

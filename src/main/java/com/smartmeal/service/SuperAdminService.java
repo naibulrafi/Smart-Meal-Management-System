@@ -6,6 +6,7 @@ import com.smartmeal.exception.NotFoundException;
 import com.smartmeal.repository.MealRepository;
 import com.smartmeal.repository.TransactionRepository;
 import com.smartmeal.repository.UserRepository;
+import com.smartmeal.util.PasswordHasher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +64,22 @@ public class SuperAdminService {
                 rows.stream().filter(r -> r.status().equals("Active")).count(),
                 rows.stream().filter(r -> r.status().equals("Expired")).count(),
                 rows.stream().filter(r -> r.status().equals("Deactivated")).count());
+    }
+
+    /**
+     * Super-admin password reset for a manager who forgot their password.
+     * Only mess-owner manager accounts can be reset here; a manager's own
+     * members are reset by that manager from their Members page.
+     */
+    public void resetManagerPassword(Long managerId, String newPassword) {
+        UserEntity manager = requireManager(managerId);
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 4
+                || newPassword.length() > 72
+                || newPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password must be 4 to 72 characters");
+        }
+        manager.setPasswordHash(PasswordHasher.hash(newPassword));
+        users.save(manager);
     }
 
     private String statusOf(UserEntity manager) {

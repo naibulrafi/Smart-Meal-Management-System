@@ -244,6 +244,22 @@ public class WebController {
         return "redirect:/admin/managers";
     }
 
+    @PostMapping("/admin/managers/reset-password")
+    public String resetManagerPassword(@RequestParam Long managerId, @RequestParam String newPassword,
+            HttpSession session, RedirectAttributes flash) {
+        if (!SessionUser.isSuperAdmin(session)) {
+            return "redirect:/dashboard";
+        }
+        try {
+            superAdmin.resetManagerPassword(managerId, newPassword);
+            flash.addFlashAttribute("success",
+                    "Manager password reset. Share the new password with the manager securely.");
+        } catch (RuntimeException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/admin/managers";
+    }
+
     @PostMapping("/admin/managers/{id}/remove")
     public String removeManager(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
         if (!SessionUser.isSuperAdmin(session)) {

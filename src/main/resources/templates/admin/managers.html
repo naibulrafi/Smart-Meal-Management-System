@@ -82,6 +82,31 @@
       </table>
     </div>
   </section>
+  <section class="panel" th:unless="${#lists.isEmpty(managers)}">
+    <div class="panel-heading">
+      <div><h2>Reset a manager password</h2>
+      <p class="muted">If a manager forgot their password, set a new one here and share it with them securely.</p></div>
+    </div>
+    <form class="form-grid" method="post" th:action="@{/admin/managers/reset-password}">
+      <input type="hidden" name="_csrf" th:value="${csrfToken}">
+      <div class="field">
+        <label for="resetManager">Manager</label>
+        <select id="resetManager" name="managerId" required>
+          <option value="">Select a manager</option>
+          <option th:each="m : ${managers}" th:value="${m.id}"
+                  th:text="${m.fullName + ' (' + m.username + ')'}">Manager</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="resetManagerPassword">New password</label>
+        <input id="resetManagerPassword" name="newPassword" type="password" minlength="4" maxlength="72"
+               placeholder="At least 4 characters" required autocomplete="new-password">
+      </div>
+      <div class="field form-action">
+        <button class="btn primary" type="submit">Reset password</button>
+      </div>
+    </form>
+  </section>
 </main>
 
 </body>
